@@ -63,6 +63,8 @@ export class FetchHttpClient implements HttpClient {
     const headers: Record<string, string> = { Accept: "application/json" };
     if (init.body !== undefined) headers["Content-Type"] = "application/json";
     if (init.idempotencyKey) headers["Idempotency-Key"] = init.idempotencyKey;
+    // The server words its refusals (e.g. "not enough money in your Nagad account") in the language the person reads the app in.
+    headers["Accept-Language"] = readLanguage();
     const token = this.options.tokens.current();
     if (token) headers.Authorization = `Bearer ${token}`;
     let response: Response;
@@ -105,5 +107,14 @@ function parse(text: string): unknown {
     return JSON.parse(text);
   } catch {
     return null;
+  }
+}
+
+/** The app language (Bangla unless the person chose English), kept in the same place the language switch writes it. */
+function readLanguage(): "bn" | "en" {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem("sb2.lang") === "en" ? "en" : "bn";
+  } catch {
+    return "bn";
   }
 }
