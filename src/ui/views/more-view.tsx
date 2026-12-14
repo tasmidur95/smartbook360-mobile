@@ -11,7 +11,7 @@ import { openInstallPopup, runInstall, useInstallState, useIsInstalled } from "@
 import { useRegister } from "@/state/register-provider";
 import { useSession } from "@/state/session-provider";
 import { useShop } from "@/state/shop-provider";
-import { useTheme, type ThemeMode } from "@/state/theme-provider";
+import { PALETTES, useTheme, type ThemeMode } from "@/state/theme-provider";
 import { Icon } from "../common/icon";
 import { ShopAvatar } from "../common/shop-avatar";
 import { Pill, Tile, SectionHead, type Tone } from "../common/primitives";
@@ -41,7 +41,7 @@ const RowButton = ({ row }: { row: Row }) => (
 
 export function MoreView() {
   const { t, lang, setLang } = useI18n();
-  const { mode: themeMode, setMode: setThemeMode } = useTheme();
+  const { mode: themeMode, setMode: setThemeMode, palette, setPalette } = useTheme();
   const { me, logout } = useSession();
   const register = useRegister();
   const shop = useShop();
@@ -123,12 +123,33 @@ export function MoreView() {
         <section>
           <SectionHead title={t("settings")} />
           <div className="card list">
-            <div>
-              <Tile><Icon name="sun" /></Tile>
-              <span className="grow"><span className="t" style={{ display: "block" }}>{t("theme")}</span></span>
-              <div className="seg" style={{ gridTemplateColumns: "repeat(3, 1fr)", width: 176 }}>
+            <div style={{ flexDirection: "column", alignItems: "stretch", gap: 12 }}>
+              {/* <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <Tile><Icon name="sun" /></Tile>
+                <span className="grow"><span className="t" style={{ display: "block" }}>{t("theme")}</span></span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                {PALETTES.map((p) => {
+                  const on = palette === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      aria-pressed={on}
+                      onClick={() => setPalette(p.id)}
+                      style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, padding: "6px 10px", textAlign: "left", cursor: "pointer", fontSize: 12.5, fontWeight: on ? 700 : 500, color: on ? "var(--brand-ink)" : "var(--ink)", background: on ? "var(--brand-soft)" : "var(--surface-2)", border: on ? "1.5px solid var(--brand)" : "1.5px solid var(--line)", borderRadius: "var(--r-ctl)" }}
+                    >
+                      <span style={{ display: "flex", flex: "none", width: 26, height: 26, borderRadius: 999, overflow: "hidden", border: "1px solid var(--line)" }}>
+                        <span style={{ flex: 1, background: p.swatch[0] }} />
+                        <span style={{ flex: 1, background: p.swatch[1] }} />
+                      </span>
+                      <span>{t(`palette_${p.id}`)}</span>
+                    </button>
+                  );
+                })}
+              </div> */}
+              <div className="seg" style={{ gridTemplateColumns: "repeat(3, 1fr)", width: "100%" }}>
                 {themes.map(([k, label]) => (
-                  <button key={k} className={themeMode === k ? "on" : ""} style={{ fontSize: 12.5, padding: "4px 6px" }} onClick={() => setThemeMode(k)}>
+                  <button key={k} className={themeMode === k ? "on" : ""} onClick={() => setThemeMode(k)}>
                     {label}
                   </button>
                 ))}

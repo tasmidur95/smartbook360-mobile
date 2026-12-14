@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f5f6f8" };
 
-const THEME_INIT = `try{var t=localStorage.getItem("sb2.theme");var r=t==="dark"?"dark":t==="system"&&matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light";document.documentElement.dataset.theme=r;document.documentElement.style.colorScheme=r;}catch(e){}`;
+const THEME_INIT = `try{var t=localStorage.getItem("sb2.theme");var r=t==="dark"?"dark":(t===null||t==="system")&&matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light";var d=document.documentElement;d.dataset.theme=r;d.style.colorScheme=r;var p=localStorage.getItem("sb2.palette");if(p&&p!=="ledger")d.dataset.palette=p;}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
