@@ -11,6 +11,7 @@ import { useDocActions } from "@/state/use-doc-actions";
 import { useI18n } from "@/state/i18n-provider";
 import { useLayers } from "@/state/layers-provider";
 import { useNav } from "@/state/nav-provider";
+import { useRegister } from "@/state/register-provider";
 import { useSession } from "@/state/session-provider";
 import { useShop } from "@/state/shop-provider";
 import { Icon } from "../common/icon";
@@ -62,6 +63,7 @@ export function HomeView() {
   const { can, me } = useSession();
   const shop = useShop();
   const { go, goStock } = useNav();
+  const register = useRegister();
   const layers = useLayers();
   const { openDoc } = useDocActions();
   const now = useClock();
@@ -96,17 +98,11 @@ export function HomeView() {
     { key: "buy", label: t("hTodayBuy"), value: formatMoney(d?.todayPurchases ?? 0), run: () => layers.open("p-report", "purch") },
   ];
 
-  const main: { icon: string; title: string; sub: string; warn?: boolean; run: () => void }[] = [
-    { icon: "bag", title: t("hBuy"), sub: t("hBuySub"), run: () => openDoc("purchase") },
-    { icon: "box", title: t("hAdj"), sub: t("hAdjSub"), warn: true, run: () => goStock(out ? "out" : "all") },
-    { icon: "wallet", title: t("hColl"), sub: t("hCollSub"), run: () => layers.open("p-dues") },
-    { icon: "receipt", title: t("hExp"), sub: t("hExpSub"), run: () => layers.open("s-exp") },
-  ];
-  const other: { icon: string; label: string; run: () => void }[] = [
-    { icon: "undo", label: t("hCustRet"), run: () => openDoc("sreturn") },
-    { icon: "truck", label: t("hCoRet"), run: () => openDoc("preturn") },
-    { icon: "clip", label: t("hCoOrder"), run: () => layers.open("p-po") },
-    { icon: "users", label: t("hCoList"), run: () => layers.open("p-sup") },
+  const quickActions: { icon: string; label: string; tone: "" | "amber" | "rose" | "blue"; run: () => void }[] = [
+    { icon: "wallet", label: t("qCollect"), tone: "", run: () => layers.open("p-dues") },
+    { icon: "out", label: t("qExpense"), tone: "rose", run: () => layers.open("s-exp") },
+    { icon: "bag", label: t("qPurchase"), tone: "blue", run: () => openDoc("purchase") },
+    { icon: "box", label: t("qStock"), tone: "amber", run: () => goStock(out ? "out" : "all") },
   ];
 
   return (
@@ -117,10 +113,14 @@ export function HomeView() {
           <div style={{ minWidth: 0 }}>
             <b>{shopName}</b>
             <small>
-              <i className="dot" />
-              <span>{t("regOpen")}</span>
-              <span className="faint">·</span>
-              <span className="num">{now ? formatTime(now) : ""}</span>
+              <i className={`dot ${register.isOpen ? "" : "amber"}`.trim()} />
+              <span>{t(register.isOpen ? "regOpen" : "regClosed")}</span>
+              {now && (
+                <>
+                  <span className="faint">·</span>
+                  <span className="num">{formatTime(now)}</span>
+                </>
+              )}
             </small>
           </div>
         </div>
@@ -136,7 +136,7 @@ export function HomeView() {
       </div>
 
       <div className="pad stack">
-        <section className="hm-card">
+        <section className="hm-card hm-hero">
           <div className="hm-money">
             <div>
               <small>{t("todaySales")}</small>
@@ -162,7 +162,7 @@ export function HomeView() {
               <div className="hm-trio">
                 <div>
                   <small>{t("hAvg")}</small>
-                  <b className="amt">{orders ? formatMoney(today / orders) : "৳0"}</b>
+                  <b className="amt">{orders ? formatMoney(today / orders) : formatMoney(0)}</b>
                 </div>
                 <div>
                   <small>{t("hTotOrders")}</small>
@@ -187,31 +187,16 @@ export function HomeView() {
         </section>
 
         <section className="hm-card">
-          <div className="hm-head">
-            <h2>{t("hDaily")}</h2>
-            <small>{t("hTapHint")}</small>
-          </div>
           <button className="hm-cta" onClick={() => go("sell")}>
             <Icon name="cart" />
             <span>{t("hSellBtn")}</span>
           </button>
-          <div className="hm-grid">
-            {main.map((a) => (
-              <button key={a.title} className={`hm-act ${a.warn ? "warn" : ""}`} onClick={a.run}>
-                <span className="ic">
+          <div className="hm-quick">
+            {quickActions.map((a) => (
+              <button key={a.label} className={`hm-qbtn ${a.tone}`.trim()} onClick={a.run}>
+                <span className="ic-box">
                   <Icon name={a.icon} />
                 </span>
-                <span>
-                  <b>{a.title}</b>
-                  <small>{a.sub}</small>
-                </span>
-              </button>
-            ))}
-          </div>
-          <div className="hm-grid">
-            {other.map((a) => (
-              <button key={a.label} className="hm-mini" onClick={a.run}>
-                <Icon name={a.icon} className="sm" />
                 <span>{a.label}</span>
               </button>
             ))}

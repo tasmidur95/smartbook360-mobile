@@ -13,5 +13,7 @@ export const setDigitLanguage = (lang: "bn" | "en"): void => {
   banglaDigits = lang === "bn";
 };
 
+export const getDigitLanguage = (): "bn" | "en" => (banglaDigits ? "bn" : "en");
+
 /** Digits as the shop owner reads them: Bangla in Bangla mode, Latin in English mode. */
 export const localDigits = (s: string | number): string => (banglaDigits ? toBanglaDigits(s) : toEnglishDigits(s));

@@ -8,8 +8,10 @@ import { useDocActions } from "@/state/use-doc-actions";
 import { useI18n } from "@/state/i18n-provider";
 import { useLayers } from "@/state/layers-provider";
 import { openInstallPopup, runInstall, useInstallState, useIsInstalled } from "@/state/pwa-install";
+import { useRegister } from "@/state/register-provider";
 import { useSession } from "@/state/session-provider";
 import { useShop } from "@/state/shop-provider";
+import { useTheme, type ThemeMode } from "@/state/theme-provider";
 import { Icon } from "../common/icon";
 import { ShopAvatar } from "../common/shop-avatar";
 import { Pill, Tile, SectionHead, type Tone } from "../common/primitives";
@@ -19,6 +21,7 @@ interface Row {
   icon: string;
   title: string;
   sub?: string;
+  badge?: string;
   onClick: () => void;
 }
 
@@ -31,13 +34,16 @@ const RowButton = ({ row }: { row: Row }) => (
       <span className="t" style={{ display: "block" }}>{row.title}</span>
       {row.sub && <span className="s" style={{ display: "block" }}>{row.sub}</span>}
     </span>
+    {row.badge && <span className="pill gray amt">{row.badge}</span>}
     <Icon name="right" className="sm faint" />
   </button>
 );
 
 export function MoreView() {
   const { t, lang, setLang } = useI18n();
+  const { mode: themeMode, setMode: setThemeMode } = useTheme();
   const { me, logout } = useSession();
+  const register = useRegister();
   const shop = useShop();
   const layers = useLayers();
   const { openDoc } = useDocActions();
@@ -47,21 +53,32 @@ export function MoreView() {
   const shopName = me?.tenant.name ?? "";
   const due = d?.customerDue ?? sum(shop.customers, (c) => c.due);
   const pay = d?.supplierDue ?? sum(shop.suppliers, (c) => c.due);
+  const dueCustCount = shop.customers.filter((c) => c.due > 0).length;
+  const dueSupCount = shop.suppliers.filter((c) => c.due > 0).length;
+  const openOrders = shop.orders.filter(isOpenOrder).length;
 
-  const tiles: { icon: string; title: string; sub: string; warn?: boolean; run: () => void }[] = [
-    { icon: "book", title: t("dueBook"), sub: `${formatMoney(due)} · ${localDigits(shop.customers.filter((c) => c.due > 0).length)} ${t("dueFrom")}`, run: () => layers.open("p-dues") },
-    { icon: "truck", title: t("suppliersT"), sub: `${formatMoney(pay)} · ${localDigits(shop.suppliers.filter((c) => c.due > 0).length)} ${t("toPay")}`, warn: true, run: () => layers.open("p-sup") },
-    { icon: "clock", title: t("schedT"), sub: t("schedHint"), run: () => layers.open("p-sched") },
-    { icon: "clip", title: t("poT"), sub: `${localDigits(shop.orders.filter(isOpenOrder).length)} ${t("poPending")}`, run: () => layers.open("p-po") },
-    { icon: "bag", title: t("newPurchase"), sub: t("hBuySub"), run: () => openDoc("purchase") },
-    { icon: "out", title: t("recordExp"), sub: t("expHint"), run: () => layers.open("s-exp") },
-    { icon: "chart", title: t("report"), sub: t("reportHint"), run: () => layers.open("p-report") },
-    { icon: "lock", title: t("counterClose"), sub: t("closeHint"), run: () => layers.open("p-close") },
+  const duesRows: Row[] = [
+    { tone: "green", icon: "book", title: t("dueBook"), sub: `${localDigits(dueCustCount)} ${t("dueFrom")}`, badge: formatMoney(due), onClick: () => layers.open("p-dues") },
+    { tone: "amber", icon: "users", title: t("suppliersT"), sub: `${localDigits(dueSupCount)} ${t("toPay")}`, badge: formatMoney(pay), onClick: () => layers.open("p-sup") },
+    { tone: "blue", icon: "clock", title: t("schedT"), sub: t("schedHint"), onClick: () => layers.open("p-sched") },
   ];
-  const links: { icon: string; label: string; run: () => void }[] = [
-    { icon: "undo", label: t("newSRet"), run: () => openDoc("sreturn") },
-    { icon: "truck", label: t("newPRet"), run: () => openDoc("preturn") },
-    { icon: "tag", label: t("nConv"), run: () => layers.open("s-num") },
+
+  const tradeRows: Row[] = [
+    { tone: "blue", icon: "bag", title: t("newPurchase"), sub: t("hBuySub"), onClick: () => openDoc("purchase") },
+    { tone: "", icon: "clip", title: t("poT"), sub: `${localDigits(openOrders)} ${t("poPending")}`, onClick: () => layers.open("p-po") },
+    { tone: "rose", icon: "undo", title: t("newSRet"), sub: t("retSalesSub"), onClick: () => openDoc("sreturn") },
+    { tone: "amber", icon: "truck", title: t("newPRet"), sub: t("retPurchSub"), onClick: () => openDoc("preturn") },
+  ];
+
+  const reportRows: Row[] = [
+    { tone: "green", icon: "chart", title: t("report"), sub: t("reportHint"), onClick: () => layers.open("p-report") },
+    { tone: "", icon: "lock", title: t("counterClose"), sub: t("closeHint"), onClick: () => layers.open("p-close") },
+  ];
+
+  const themes: readonly [ThemeMode, string][] = [
+    ["light", t("themeLight")],
+    ["dark", t("themeDark")],
+    ["system", t("themeSystem")],
   ];
 
   return (
@@ -73,35 +90,33 @@ export function MoreView() {
         <div className="card shopcard" style={{ marginTop: 0 }}>
           <ShopAvatar name={shopName} size={48} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <b style={{ fontSize: 16 }}>{shopName}</b>
+            <b style={{ fontSize: 16, display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{shopName}</b>
             <div className="muted" style={{ fontSize: 13 }}>{me?.user.fullName}{me?.subscription ? ` · ${me.subscription.planName}` : ""}</div>
           </div>
-          <Pill tone="green"><i className="dot" />{t("regOpen")}</Pill>
+          <Pill tone={register.isOpen ? "green" : "amber"}>
+            <i className={`dot ${register.isOpen ? "" : "amber"}`.trim()} />
+            {t(register.isOpen ? "regOpen" : "regClosed")}
+          </Pill>
         </div>
 
-        <section className="hm-card">
-          <div className="hm-head">
-            <h2>{t("daily")}</h2>
-            <small>{t("hTapHint")}</small>
+        <section>
+          <SectionHead title={t("secDues")} />
+          <div className="card list">
+            {duesRows.map((row) => <RowButton key={row.title} row={row} />)}
           </div>
-          <div className="hm-grid">
-            {tiles.map((a) => (
-              <button key={a.title} className={`hm-act ${a.warn ? "warn" : ""}`} onClick={a.run}>
-                <span className="ic"><Icon name={a.icon} /></span>
-                <span>
-                  <b>{a.title}</b>
-                  <small>{a.sub}</small>
-                </span>
-              </button>
-            ))}
+        </section>
+
+        <section>
+          <SectionHead title={t("secTrade")} />
+          <div className="card list">
+            {tradeRows.map((row) => <RowButton key={row.title} row={row} />)}
           </div>
-          <div className="hm-grid">
-            {links.map((a) => (
-              <button key={a.label} className="hm-mini" onClick={a.run}>
-                <Icon name={a.icon} className="sm" />
-                <span>{a.label}</span>
-              </button>
-            ))}
+        </section>
+
+        <section>
+          <SectionHead title={t("secReports")} />
+          <div className="card list">
+            {reportRows.map((row) => <RowButton key={row.title} row={row} />)}
           </div>
         </section>
 
@@ -109,21 +124,33 @@ export function MoreView() {
           <SectionHead title={t("settings")} />
           <div className="card list">
             <div>
+              <Tile><Icon name="sun" /></Tile>
+              <span className="grow"><span className="t" style={{ display: "block" }}>{t("theme")}</span></span>
+              <div className="seg" style={{ gridTemplateColumns: "repeat(3, 1fr)", width: 176 }}>
+                {themes.map(([k, label]) => (
+                  <button key={k} className={themeMode === k ? "on" : ""} style={{ fontSize: 12.5, padding: "4px 6px" }} onClick={() => setThemeMode(k)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
               <Tile><Icon name="globe" /></Tile>
               <span className="grow"><span className="t" style={{ display: "block" }}>{t("language")}</span></span>
-              <div className="seg" style={{ gridTemplateColumns: "1fr 1fr", width: 140 }}>
+              <div className="seg" style={{ gridTemplateColumns: "1fr 1fr", width: 148 }}>
                 <button className={lang === "bn" ? "on" : ""} onClick={() => setLang("bn")}>বাংলা</button>
                 <button className={lang === "en" ? "on" : ""} onClick={() => setLang("en")}>English</button>
               </div>
             </div>
             <div>
-              <Tile><Icon name="wifi" /></Tile>
+              <Tile tone={shop.offline ? "amber" : "green"}><Icon name="wifi" /></Tile>
               <span className="grow">
-                <span className="t" style={{ display: "block" }}>{t("offline")}</span>
-                <span className="s" style={{ display: "block" }}>{t("offlineHint")}</span>
+                <span className="t" style={{ display: "block" }}>{t("connStatus")}</span>
+                <span className="s" style={{ display: "block" }}>{t(shop.offline ? "connOfflineHint" : "connOnlineHint")}</span>
               </span>
-              <Pill tone={shop.offline ? "amber" : "green"}>{shop.offline ? t("netErr").split(".")[0] : t("on")}</Pill>
+              <Pill tone={shop.offline ? "amber" : "green"}>{t(shop.offline ? "connOffline" : "connOnline")}</Pill>
             </div>
+            <RowButton row={{ tone: "", icon: "tag", title: t("nConv"), sub: t("nConvHint"), onClick: () => layers.open("s-num") }} />
             {!installed && (
               <RowButton
                 row={{
@@ -140,8 +167,8 @@ export function MoreView() {
               />
             )}
             <RowButton row={{ tone: "", icon: "trend", title: t("syncNow"), sub: shop.syncedAt ? t("syncedAt", { t: formatTime(shop.syncedAt) }) : "", onClick: () => void shop.loadAll().then(() => layers.toast(t("tSyncOk"))) }} />
-            <RowButton row={{ tone: "rose", icon: "lock", title: t("logout"), onClick: () => void logout() }} />
             <RowButton row={{ tone: "", icon: "help", title: t("help"), onClick: () => layers.toast(t("helpMsg")) }} />
+            <RowButton row={{ tone: "rose", icon: "lock", title: t("logout"), onClick: () => void logout() }} />
           </div>
         </section>
         <p className="faint" style={{ textAlign: "center", fontSize: 12 }}>SmartBook360 · v2.0</p>

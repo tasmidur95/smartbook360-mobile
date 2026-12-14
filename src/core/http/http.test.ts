@@ -54,4 +54,17 @@ describe("FetchHttpClient", () => {
     expect(isUnreachable(new Response("x", { status: 502 }))).toBe(true);
     expect(isUnreachable(json(503, {}))).toBe(false);
   });
+
+  it("times out stalled requests as a network error", async () => {
+    const fetchImpl = vi.fn((_path: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+      }),
+    );
+    const http = new FetchHttpClient({ tokens: { current: () => null }, refresh: async () => false, fetchImpl, timeoutMs: 15, networkMessage: () => "timeout" });
+    const err = (await http.get("/api/v1/x").catch((e) => e)) as ApiError;
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.network).toBe(true);
+    expect(err.message).toBe("timeout");
+  });
 });

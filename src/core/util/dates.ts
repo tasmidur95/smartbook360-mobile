@@ -1,3 +1,5 @@
+import { getDigitLanguage, localDigits } from "./digits";
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** yyyy-mm-dd in the device's local time (what the API's DateOnly fields expect). */
@@ -17,5 +19,7 @@ export function parseDay(value: string): Date {
   return new Date(y, (m || 1) - 1, d || 1);
 }
 
-export const formatTime = (d: Date) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-export const formatDate = (d: Date) => d.toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" });
+const localeOf = () => (getDigitLanguage() === "bn" ? "bn-BD" : "en-US");
+
+export const formatTime = (d: Date) => localDigits(d.toLocaleTimeString(localeOf(), { hour: "numeric", minute: "2-digit" }));
+export const formatDate = (d: Date) => localDigits(d.toLocaleDateString(localeOf(), { day: "2-digit", month: "short", year: "numeric" }));

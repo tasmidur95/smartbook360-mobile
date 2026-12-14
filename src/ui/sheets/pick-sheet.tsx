@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { localDigits } from "@/core/util/digits";
 import { formatMoney, monogram } from "@/core/util/money";
 import { DOC_MODES, addLine, changeLine } from "@/domain/documents";
 import { matchesSearch } from "@/domain/stock";
@@ -51,7 +52,7 @@ export function PickSheet() {
               <Tile>{monogram(p.brand)}</Tile>
               <span className="grow">
                 <span className="t" style={{ display: "block" }}>{p.name}</span>
-                <span className="s" style={{ display: "block" }}>{p.sku}{p.stock === null ? "" : ` · ${p.stock} ${t("pcs")}`} · {formatMoney(defaultPrice(p, isCost))}</span>
+                <span className="s" style={{ display: "block" }}>{p.sku}{p.stock === null ? "" : ` · ${localDigits(p.stock)} ${t("pcs")}`} · {formatMoney(defaultPrice(p, isCost))}</span>
               </span>
               {line ? <Stepper value={line.qty} onMinus={() => step(p.id, -1)} onPlus={() => step(p.id, 1)} /> : <span style={{ width: 36, height: 36, borderRadius: 12, background: "var(--brand)", color: "#fff", display: "grid", placeItems: "center" }}><Icon name="plus" className="sm" /></span>}
             </div>
@@ -59,7 +60,7 @@ export function PickSheet() {
         })}
         {visible.length === 0 && <div className="empty"><b>{t("noProducts")}</b></div>}
       </div>
-      <button className="btn primary block" onClick={layers.back}>{t("pickDone")} · {count}</button>
+      <button className="btn primary block" onClick={layers.back}>{t("pickDone")} · {localDigits(count)}</button>
     </Sheet>
   );
 }

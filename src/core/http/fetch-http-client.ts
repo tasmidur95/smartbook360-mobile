@@ -17,6 +17,7 @@ export interface FetchHttpClientOptions {
   onSessionLost?: () => void;
   networkMessage?: () => string;
   fetchImpl?: typeof fetch;
+  timeoutMs?: number;
 }
 
 interface Envelope<T> {
@@ -65,17 +66,27 @@ export class FetchHttpClient implements HttpClient {
     const token = this.options.tokens.current();
     if (token) headers.Authorization = `Bearer ${token}`;
     let response: Response;
+    const timeoutMs = this.options.timeoutMs ?? 20_000;
+    const ctrl = new AbortController();
+    let timedOut = false;
+    const onCallerAbort = () => ctrl.abort(init.signal?.reason);
+    if (init.signal?.aborted) ctrl.abort(init.signal.reason);
+    else init.signal?.addEventListener("abort", onCallerAbort, { once: true });
+    const timer = timeoutMs > 0 ? setTimeout(() => { timedOut = true; ctrl.abort(); }, timeoutMs) : null;
     try {
       response = await (this.options.fetchImpl ?? fetch)(path, {
         method,
         headers,
         body: init.body === undefined ? undefined : JSON.stringify(init.body),
-        signal: init.signal,
+        signal: ctrl.signal,
         credentials: "include",
       });
     } catch (cause) {
-      if (cause instanceof DOMException && cause.name === "AbortError") throw cause;
+      if (!timedOut && (init.signal?.aborted || (cause instanceof DOMException && cause.name === "AbortError"))) throw cause;
       throw new ApiError(0, null, true, this.options.networkMessage?.());
+    } finally {
+      if (timer) clearTimeout(timer);
+      init.signal?.removeEventListener("abort", onCallerAbort);
     }
     if (isUnreachable(response)) throw new ApiError(response.status, null, true, this.options.networkMessage?.());
     return response;

@@ -2,6 +2,7 @@
 
 import { addDays, formatDate } from "@/core/util/dates";
 import { errorMessage } from "@/core/http/api-error";
+import { localDigits } from "@/core/util/digits";
 import { formatMoney, monogram, parseAmount } from "@/core/util/money";
 import { ADJUST, CREDIT, DOC_MODES, changeLine, docPaidNow, docTotal, isDocValid, setLinePrice } from "@/domain/documents";
 import type { PartyPickerPayload } from "@/state/party-picker";
@@ -96,7 +97,7 @@ export function DocPage() {
 
       <div>
         <div className="sec-h">
-          <h2>{t("items")} · {itemCount}</h2>
+          <h2>{t("items")} · {localDigits(itemCount)}</h2>
           {canAdd && <button className="link" onClick={() => layers.open("s-pick")}>+ {t("addItems")}</button>}
         </div>
         {draft.lines.length === 0 ? (

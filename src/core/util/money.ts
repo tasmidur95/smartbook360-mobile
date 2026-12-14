@@ -21,15 +21,26 @@ export function compactMoney(v: number): string {
 
 export const sum = <T,>(items: readonly T[], pick: (item: T) => number): number => items.reduce((s, x) => s + pick(x), 0);
 
-/** Two-letter badge text from a name ("Anker Distribution" → "AD"). */
+/** First grapheme cluster of a word (keeps Bangla conjuncts/kars intact). */
+function firstGrapheme(word: string): string {
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    const it = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(word)[Symbol.iterator]();
+    return it.next().value?.segment ?? "";
+  }
+  return Array.from(word)[0] ?? "";
+}
+
+/** Two-character badge text from a name ("Anker Distribution" → "AD", "রহিম স্টোর" → "রস"). */
 export function monogram(name: string): string {
-  const letters = name
-    .replace(/[^A-Za-z0-9 ]/g, "")
-    .split(" ")
-    .filter(Boolean)
+  const words = name
+    .replace(/[^\p{L}\p{M}\p{N} ]/gu, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!words.length) return "•";
+  return words
     .slice(0, 2)
-    .map((w) => w[0])
+    .map(firstGrapheme)
     .join("")
     .toUpperCase();
-  return letters || "•";
 }

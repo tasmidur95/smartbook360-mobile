@@ -1,6 +1,7 @@
 "use client";
 
 import { isWalkIn } from "@/domain/types";
+import { localDigits } from "@/core/util/digits";
 import { formatMoney, monogram, parseAmount } from "@/core/util/money";
 import type { PartyPickerPayload } from "@/state/party-picker";
 import { useCart } from "@/state/cart-provider";
@@ -46,7 +47,7 @@ export function CartPage() {
                 <span className="grow">
                   <span className="t" style={{ display: "block" }}>{p.name}</span>
                   <span className="s amt" style={{ display: "block" }}>
-                    {formatMoney(p.price)} × {qty} = <b style={{ color: "var(--ink)" }}>{formatMoney(p.price * qty)}</b>
+                    {formatMoney(p.price)} × {localDigits(qty)} = <b style={{ color: "var(--ink)" }}>{formatMoney(p.price * qty)}</b>
                   </span>
                 </span>
                 <Stepper value={qty} onMinus={() => change(p, -1)} onPlus={() => change(p, 1)} />
@@ -65,7 +66,7 @@ export function CartPage() {
             <Tile tone="green" style={{ width: 36, height: 36 }}><Icon name="tag" className="sm" /></Tile>
             <span style={{ flex: 1, fontWeight: 500 }}>{t("discount")}</span>
             <span style={{ width: 120 }}>
-              <input className="input amt" style={{ textAlign: "right", border: 0, boxShadow: "none", padding: 0, fontWeight: 600 }} inputMode="numeric" placeholder="৳ 0" value={cart.cart.discount || ""} onChange={(e) => cart.setDiscount(parseAmount(e.target.value) || 0)} />
+              <input className="input amt" style={{ textAlign: "right", border: 0, boxShadow: "none", padding: 0, fontWeight: 600 }} inputMode="numeric" placeholder={formatMoney(0)} value={cart.cart.discount || ""} onChange={(e) => cart.setDiscount(parseAmount(e.target.value) || 0)} />
             </span>
           </label>
           <div className="card" style={{ padding: "14px 16px" }}>

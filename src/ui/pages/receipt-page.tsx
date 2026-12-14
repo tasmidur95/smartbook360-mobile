@@ -1,8 +1,9 @@
 "use client";
 
 import { formatDate, formatTime } from "@/core/util/dates";
-import { toEnglishDigits } from "@/core/util/digits";
+import { localDigits } from "@/core/util/digits";
 import { formatMoney } from "@/core/util/money";
+import { formatBdPhoneForWa } from "@/core/util/phone";
 import type { TxRecord } from "@/domain/types";
 import { useI18n } from "@/state/i18n-provider";
 import { useLayers } from "@/state/layers-provider";
@@ -29,7 +30,7 @@ export function ReceiptPage() {
     if (!x) return;
     const shop = me?.tenant.name ?? "SmartBook360";
     const body = [`${t("waSale")} ${x.ref}`, ...(x.lines ?? []).map((l) => `${l.name} × ${l.qty} = ${formatMoney(l.total ?? l.price * l.qty)}`), `${t("total")}: ${formatMoney(x.amount)}`, t("waThanks", { shop })].join("\n");
-    const phone = x.phone ? "88" + toEnglishDigits(x.phone).replace(/\D/g, "") : "";
+    const phone = formatBdPhoneForWa(x.phone);
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(body)}`, "_blank", "noopener");
   };
 
@@ -61,7 +62,7 @@ export function ReceiptPage() {
           <div style={{ textAlign: "center" }}>
             <div className={`okmark ${amber ? "amber" : ""}`}><Icon name={amber ? "book" : "check"} /></div>
             <div className="muted" style={{ fontSize: 14 }}>{t(title)}</div>
-            <div className="amt" style={{ fontSize: 36, fontWeight: 700, letterSpacing: "-0.03em" }}>{formatMoney(x.amount)}</div>
+            <div className="amt" style={{ fontSize: 36, fontWeight: 700 }}>{formatMoney(x.amount)}</div>
           </div>
           <div className="card ticket">
             <div className="kv"><span>{t("refNo")}</span><b className="num">{x.ref}</b></div>
@@ -72,7 +73,7 @@ export function ReceiptPage() {
             <div style={{ borderTop: "1px dashed var(--line)", margin: "10px 0 6px" }} />
             {lines.map((l, i) => (
               <div key={i} className="kv">
-                <span style={{ color: "var(--ink)" }}>{l.name}{l.qty > 1 && <span className="faint"> × {l.qty}</span>}</span>
+                <span style={{ color: "var(--ink)" }}>{l.name}{l.qty > 1 && <span className="faint"> × {localDigits(l.qty)}</span>}</span>
                 <span className="amt">{formatMoney(l.total ?? l.price * l.qty)}</span>
               </div>
             ))}

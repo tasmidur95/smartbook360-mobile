@@ -71,7 +71,7 @@ export function OrdersPage() {
           <h2>{t("poT")}</h2>
           <small>{localDigits(openList.length)} {t("poPending")}</small>
         </div>
-        <b className="amt" style={{ fontSize: 28, fontWeight: 800, color: "var(--blue)" }}>{formatMoney(openList.reduce((s, o) => s + o.total, 0))}</b>
+        <b className="amt" style={{ fontSize: 28, fontWeight: 700, color: "var(--blue)" }}>{formatMoney(openList.reduce((s, o) => s + o.total, 0))}</b>
       </section>
       {sorted.length === 0 && <div className="card"><Empty icon="clip" title={t("noPO")} hint={t("noPOHint")} /></div>}
       {sorted.map((o) => {
@@ -85,7 +85,7 @@ export function OrdersPage() {
               </div>
               <Pill tone={stage === "open" ? "blue" : stage === "received" ? "green" : "gray"}>{t(stage === "open" ? "poOpen" : stage === "received" ? "poReceived" : "poCancelled")}</Pill>
             </div>
-            {o.lines && <div className="muted" style={{ fontSize: 13 }}>{o.lines.map((l) => `${l.qty} × ${l.name}`).join(", ")}</div>}
+            {o.lines && <div className="muted" style={{ fontSize: 13 }}>{o.lines.map((l) => `${localDigits(l.qty)} × ${l.name}`).join(", ")}</div>}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <div>
                 {o.expected && <div className="faint" style={{ fontSize: 12 }}>{t("expectedL")} {formatDate(o.expected)}</div>}

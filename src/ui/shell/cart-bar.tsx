@@ -1,5 +1,6 @@
 "use client";
 
+import { localDigits } from "@/core/util/digits";
 import { formatMoney } from "@/core/util/money";
 import { useCart } from "@/state/cart-provider";
 import { useI18n } from "@/state/i18n-provider";
@@ -18,7 +19,7 @@ export function CartBar() {
     <div id="cartbar" className={show ? "on" : ""}>
       <button className="press" onClick={() => layers.open("p-cart")}>
         <span style={{ textAlign: "left" }}>
-          <small>{totals.qty} {t("items")}</small>
+          <small>{localDigits(totals.qty)} {t("items")}</small>
           <b className="amt">{formatMoney(totals.total)}</b>
         </span>
         <span className="go">

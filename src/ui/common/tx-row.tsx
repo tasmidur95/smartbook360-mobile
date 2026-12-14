@@ -42,7 +42,7 @@ export function TxRow({ tx, onOpen, fresh }: { tx: TxRecord; onOpen: (tx: TxReco
           {sub}
         </span>
       </span>
-      <span className="amt" style={{ fontWeight: 600, color: out ? "var(--rose)" : "var(--ink)" }}>
+      <span className="amt" style={{ flex: "none", fontSize: 16, fontWeight: 700, color: out ? "var(--rose)" : "var(--ink)" }}>
         {out ? "−" : "+"}
         {formatMoney(tx.amount)}
       </span>

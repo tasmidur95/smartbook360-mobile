@@ -1,8 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { localDigits, toEnglishDigits } from "@/core/util/digits";
+import { localDigits } from "@/core/util/digits";
 import { formatMoney, monogram, sum } from "@/core/util/money";
+import { formatBdPhoneForWa } from "@/core/util/phone";
 import type { Party } from "@/domain/types";
 import { isWalkIn } from "@/domain/types";
 import { useI18n } from "@/state/i18n-provider";
@@ -45,7 +46,7 @@ function PartyLedgerPage(props: LedgerProps) {
           <h2>{t(props.totalKey)}</h2>
           <small>{localDigits(owing.length)} {t(props.countKey)}</small>
         </div>
-        <b className="amt" style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", color: props.kind === "supplier" ? "var(--rose)" : "var(--brand-ink)" }}>{formatMoney(sum(owing, (p) => p.due))}</b>
+        <b className="amt" style={{ fontSize: 30, fontWeight: 700, color: props.kind === "supplier" ? "var(--rose)" : "var(--brand-ink)" }}>{formatMoney(sum(owing, (p) => p.due))}</b>
         <button className="hm-mini" onClick={() => layers.open("p-sched")}>
           <Icon name="clock" className="sm" />
           <span>{t("schedT")}</span>
@@ -97,7 +98,7 @@ export function DuesPage() {
   const shop = me?.tenant.name ?? "";
   const remind = (p: Party) => {
     const msg = t("waRemind", { n: p.name, a: formatMoney(p.due), shop });
-    window.open(`https://wa.me/${p.phone ? "88" + toEnglishDigits(p.phone).replace(/\D/g, "") : ""}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+    window.open(`https://wa.me/${formatBdPhoneForWa(p.phone)}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
   };
   return (
     <PartyLedgerPage

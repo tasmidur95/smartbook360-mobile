@@ -1,4 +1,5 @@
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import { localDigits } from "@/core/util/digits";
 import { Icon } from "./icon";
 
 export type Tone = "" | "green" | "amber" | "rose" | "blue" | "gray";
@@ -33,7 +34,7 @@ export function Stepper({ value, onMinus, onPlus, big }: { value: number; onMinu
         <Icon name="minus" className="sm" />
       </button>
       <span className="amt" style={big ? { minWidth: 44, fontSize: 18 } : undefined}>
-        {value}
+        {localDigits(value)}
       </span>
       <button className="add" onClick={onPlus} aria-label="+">
         <Icon name="plus" className="sm" />
@@ -44,9 +45,9 @@ export function Stepper({ value, onMinus, onPlus, big }: { value: number; onMinu
 
 export function Seg<K extends string>({ options, value, onChange, small }: { options: readonly (readonly [K, string])[]; value: K | null; onChange: (k: K) => void; small?: boolean }) {
   return (
-    <div className="seg" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
+    <div className={`seg ${options.length > 3 ? "seg-many" : ""}`.trim()} style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
       {options.map(([k, label]) => (
-        <button key={k} className={value === k ? "on" : ""} style={small ? { fontSize: 12, padding: "0 2px" } : undefined} onClick={() => onChange(k)}>
+        <button key={k} className={value === k ? "on" : ""} style={small ? { fontSize: 12.5, padding: "4px 6px" } : undefined} onClick={() => onChange(k)}>
           {label}
         </button>
       ))}

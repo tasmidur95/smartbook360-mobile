@@ -10,7 +10,7 @@ self.addEventListener("fetch", (e) => {
   const cacheFirst = u.pathname.startsWith(`${BASE}/_next/static/`) || /\.(png|ico)$/.test(u.pathname);
   e.respondWith(
     cacheFirst
-      ? caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => (caches.open(CACHE).then((c) => c.put(e.request, r.clone())), r)))
-      : fetch(e.request).then((r) => (r.ok && caches.open(CACHE).then((c) => c.put(e.request, r.clone())), r)).catch(() => caches.match(e.request).then((m) => m || caches.match(`${BASE}/`))),
+      ? caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => (r.ok && caches.open(CACHE).then((c) => c.put(e.request, r.clone())), r)))
+      : fetch(e.request).then((r) => (r.ok && caches.open(CACHE).then((c) => c.put(e.request, r.clone())), r)).catch(() => caches.match(e.request).then((m) => m || caches.match(BASE || "/"))),
   );
 });

@@ -5,6 +5,7 @@ import { cashSuggestions } from "@/domain/cart";
 import { changeDue, type SalePayment } from "@/domain/payment";
 import { isWalkIn } from "@/domain/types";
 import { errorMessage } from "@/core/http/api-error";
+import { localDigits } from "@/core/util/digits";
 import { formatMoney } from "@/core/util/money";
 import type { PartyPickerPayload } from "@/state/party-picker";
 import { useCart } from "@/state/cart-provider";
@@ -75,10 +76,10 @@ export function CheckoutSheet() {
     });
 
   return (
-    <Sheet id="s-checkout" title={t("payment")} subtitle={`${qty} ${t("items")} · ${isWalkIn(customer) ? t("walkIn") : customer.name}`}>
+    <Sheet id="s-checkout" title={t("payment")} subtitle={`${localDigits(qty)} ${t("items")} · ${isWalkIn(customer) ? t("walkIn") : customer.name}`}>
       <div style={{ textAlign: "center", padding: "4px 0" }}>
         <div className="muted" style={{ fontSize: 13 }}>{t("amountDue")}</div>
-        <div className="amt" style={{ fontSize: 40, fontWeight: 700, letterSpacing: "-0.03em" }}>{formatMoney(total)}</div>
+        <div className="amt" style={{ fontSize: 40, fontWeight: 700 }}>{formatMoney(total)}</div>
       </div>
       <Seg options={options} value={choice} onChange={setChoice} />
       {isCash && (

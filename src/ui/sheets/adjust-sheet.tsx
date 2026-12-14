@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "@/core/http/api-error";
+import { localDigits } from "@/core/util/digits";
 import { newId } from "@/core/util/id";
 import { formatMoney } from "@/core/util/money";
 import { stockAfter, type AdjustReason } from "@/services/stock-service";
@@ -71,18 +72,18 @@ export function AdjustSheet() {
         <Stepper big value={qty} onMinus={() => setQty((q) => Math.max(1, q - 1))} onPlus={() => setQty((q) => q + 1)} />
       </div>
       <div className="chips">
-        {[5, 10, 20].map((n) => <button key={n} className="chip" onClick={() => setQty((q) => q + n)}>+{n}</button>)}
+        {[5, 10, 20].map((n) => <button key={n} className="chip" onClick={() => setQty((q) => q + n)}>+{localDigits(n)}</button>)}
       </div>
       <div>
         <div className="muted" style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>{t("reason")}</div>
         <Chips options={REASONS[direction].map((r) => [r, t(r)] as const)} value={reason} onChange={setReason} />
       </div>
       {direction === "in" && (
-        <label className="field"><span>{t("unitCost")}</span><AmountInput value={cost} onChange={setCost} placeholder="৳ 0" /></label>
+        <label className="field"><span>{t("unitCost")}</span><AmountInput value={cost} onChange={setCost} /></label>
       )}
       <div className="card" style={{ padding: 14, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span className="muted">{t("current")}: {current} {t("pcs")}</span>
-        <span className="row"><Icon name="right" className="sm faint" /><b className="amt" style={{ fontSize: 18 }}>{after} {t("pcs")}</b></span>
+        <span className="muted">{t("current")}: {localDigits(current)} {t("pcs")}</span>
+        <span className="row"><Icon name="right" className="sm faint" /><b className="amt" style={{ fontSize: 18 }}>{localDigits(after)} {t("pcs")}</b></span>
       </div>
       <button className={`btn primary block ${busy ? "busy" : ""}`} onClick={save}>{t("saveStock")}</button>
     </Sheet>

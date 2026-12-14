@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { errorMessage } from "@/core/http/api-error";
+import { localDigits } from "@/core/util/digits";
 import { newId } from "@/core/util/id";
 import { formatMoney } from "@/core/util/money";
 import { useI18n } from "@/state/i18n-provider";
@@ -69,7 +70,7 @@ export function CollectSheet() {
         <span>{t(supplier ? "amountPaid" : "amountRecv")}</span>
         <AmountInput value={capped} onChange={setAmount} />
       </label>
-      <Chips options={[[String(party.due), `${t("fullDue")} · ${formatMoney(party.due)}`], [String(Math.round(party.due / 2)), `50% · ${formatMoney(Math.round(party.due / 2))}`]] as const} onChange={(v) => setAmount(Number(v))} />
+      <Chips options={[[String(party.due), `${t("fullDue")} · ${formatMoney(party.due)}`], [String(Math.round(party.due / 2)), `${localDigits(50)}% · ${formatMoney(Math.round(party.due / 2))}`]] as const} onChange={(v) => setAmount(Number(v))} />
       <Seg options={options} value={methodId} onChange={setMethodId} />
       <button className={`btn primary block ${busy ? "busy" : ""}`} disabled={capped <= 0 || !methodId} onClick={save}>
         {t(supplier ? "pay" : "collect")} {formatMoney(capped)}

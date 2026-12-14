@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isoOf, parseDay, todayIso } from "@/core/util/dates";
+import { localDigits } from "@/core/util/digits";
 import { formatMoney, sum } from "@/core/util/money";
 import type { DueDoc } from "@/domain/types";
 import { useI18n } from "@/state/i18n-provider";
@@ -65,7 +66,7 @@ export function SchedulePage() {
       <span className="grow">
         <span className="t" style={{ display: "block" }}>{d.partyName}</span>
         <span className="s" style={{ display: "block" }}>
-          {d.number || t("billNo")} · {d.dueDate < today ? <span className="warn-t">{t("daysLate", { n: String(d.daysOverdue) })}</span> : d.dueDate === today ? t("dueToday") : d.dueDate}
+          {d.number || t("billNo")} · {d.dueDate < today ? <span className="warn-t">{t("daysLate", { n: d.daysOverdue })}</span> : d.dueDate === today ? t("dueToday") : localDigits(d.dueDate)}
         </span>
       </span>
       <b className="amt">{formatMoney(d.open)}</b>
@@ -102,7 +103,7 @@ export function SchedulePage() {
             const late = iso < today && items.length > 0;
             return (
               <button key={i} className={`cal-day ${iso === today ? "today" : ""} ${iso === selected ? "sel" : ""}`} onClick={() => setSelected(iso)}>
-                {n}
+                {localDigits(n)}
                 <span className="cal-dots">
                   {items.some((d) => d.kind === "customer") && <i className={late ? "late" : ""} />}
                   {items.some((d) => d.kind === "supplier") && <i className={`sup ${late ? "late" : ""}`} />}
@@ -120,7 +121,7 @@ export function SchedulePage() {
 
       {overdue.length > 0 && (
         <div>
-          <SectionHead title={`${t("overdueL")} · ${overdue.length}`} />
+          <SectionHead title={`${t("overdueL")} · ${localDigits(overdue.length)}`} />
           <div className="card list">{overdue.map(row)}</div>
         </div>
       )}

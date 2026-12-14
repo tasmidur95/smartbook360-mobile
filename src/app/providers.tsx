@@ -10,13 +10,16 @@ import { RegisterProvider } from "@/state/register-provider";
 import { ServicesProvider } from "@/state/services-context";
 import { SessionProvider } from "@/state/session-provider";
 import { ShopProvider } from "@/state/shop-provider";
+import { ThemeProvider } from "@/state/theme-provider";
 
-/** The provider tree, outermost first: language → services → session → layers → shop data → cart → register → drafts → navigation. */
+/** The provider tree, outermost first: theme → language → services → session → layers → shop data → cart → register → drafts → navigation. */
 export function Providers({ children }: { children: ReactNode }) {
   return (
-    <I18nProvider>
-      <Runtime>{children}</Runtime>
-    </I18nProvider>
+    <ThemeProvider>
+      <I18nProvider>
+        <Runtime>{children}</Runtime>
+      </I18nProvider>
+    </ThemeProvider>
   );
 }
 

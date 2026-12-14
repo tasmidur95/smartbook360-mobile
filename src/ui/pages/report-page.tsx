@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Permission } from "@/core/auth/session";
+import { localDigits } from "@/core/util/digits";
 import { formatMoney } from "@/core/util/money";
 import { filterRows, type ReportFilter } from "@/domain/report";
 import type { DayReport } from "@/domain/types";
@@ -17,7 +18,7 @@ import { Empty, SectionHead, Skeleton } from "../common/primitives";
 import { TxRow } from "../common/tx-row";
 
 const FILTERS: [ReportFilter, string][] = [["all", "all"], ["sales", "fSales"], ["purch", "fPurch"], ["ret", "fRet"], ["exp", "fExp"], ["coll", "fColl"]];
-const PALETTE = ["#007563", "#2554D6", "#E8870B", "#98A2B3", "#C0281F"];
+const PALETTE = ["var(--brand)", "var(--blue)", "var(--amber)", "var(--ink3)", "var(--rose)"];
 
 const Row = ({ label, value, color }: { label: string; value: string; color?: string }) => (
   <div className="kv"><span>{label}</span><span className="amt" style={color ? { color } : undefined}>{value}</span></div>
@@ -41,7 +42,10 @@ export function ReportPage() {
     setReport(null);
     setFilter(initial && initial in Object.fromEntries(FILTERS) ? initial : "all");
     let live = true;
-    reports.today().then((r) => live && setReport(r));
+    reports
+      .today()
+      .then((r) => live && setReport(r))
+      .catch(() => live && setReport({ rows: [], collectedByMethod: {}, grossSales: 0, salesReturns: 0, purchases: 0, purchaseReturns: 0, expenses: 0, collections: 0, supplierPayments: 0 }));
     return () => {
       live = false;
     };
@@ -59,7 +63,7 @@ export function ReportPage() {
         <>
           <div className="card" style={{ padding: 18 }}>
             <div className="muted" style={{ fontSize: 13 }}>{t("todaySales")}</div>
-            <div className="amt" style={{ fontSize: 32, fontWeight: 700, letterSpacing: "-0.03em" }}>{formatMoney(report.grossSales - report.salesReturns)}</div>
+            <div className="amt" style={{ fontSize: 32, fontWeight: 700 }}>{formatMoney(report.grossSales - report.salesReturns)}</div>
             <div className="sec-lbl" style={{ marginTop: 14 }}>{t("byMethod")}</div>
             <div className="bar" style={{ margin: "6px 0 10px" }}>
               {methods.map((k, i) => <i key={k} style={{ width: `${(report.collectedByMethod[k] / methodTotal) * 100}%`, background: PALETTE[i % PALETTE.length] }} />)}
@@ -91,7 +95,7 @@ export function ReportPage() {
             </div>
           )}
           <div>
-            <SectionHead title={t("txs")} action={<span className="muted" style={{ fontSize: 13 }}>{rows.length}</span>} />
+            <SectionHead title={t("txs")} action={<span className="muted amt" style={{ fontSize: 13 }}>{localDigits(rows.length)}</span>} />
             <div className="chips" style={{ marginBottom: 10 }}>
               {FILTERS.map(([k, l]) => <button key={k} className={`chip ${filter === k ? "on" : ""}`} onClick={() => setFilter(k)}>{t(l)}</button>)}
             </div>

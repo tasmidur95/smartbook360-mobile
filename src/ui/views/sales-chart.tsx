@@ -55,8 +55,8 @@ export function SalesChart({ points }: { points: number[] }) {
         <svg width={width} height={H} viewBox={`0 0 ${width} ${H}`}>
           <defs>
             <linearGradient id="bg-on" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#10927f" />
-              <stop offset="1" stopColor="#007563" />
+              <stop offset="0" stopColor="var(--brand)" stopOpacity="0.88" />
+              <stop offset="1" stopColor="var(--brand)" />
             </linearGradient>
           </defs>
           {[0, 0.5, 1].map((f) => {
@@ -82,9 +82,9 @@ export function SalesChart({ points }: { points: number[] }) {
             </text>
           ))}
           <g className="tip">
-            <rect x={tx - tw / 2} y={ty} width={tw} height={26} rx={9} fill="#0B1220" />
-            <path d={`M${cx - 5},${ty + 26} L${cx},${ty + 32} L${cx + 5},${ty + 26}Z`} fill="#0B1220" />
-            <text x={tx} y={ty + 17} textAnchor="middle" style={{ fill: "#fff", fontWeight: 600, fontSize: 12 }}>
+            <rect x={tx - tw / 2} y={ty} width={tw} height={26} rx={9} style={{ fill: "var(--dark-btn)" }} />
+            <path d={`M${cx - 5},${ty + 26} L${cx},${ty + 32} L${cx + 5},${ty + 26}Z`} style={{ fill: "var(--dark-btn)" }} />
+            <text x={tx} y={ty + 17} textAnchor="middle" style={{ fill: "var(--dark-btn-ink)", fontWeight: 600, fontSize: 12 }}>
               {text}
             </text>
           </g>
