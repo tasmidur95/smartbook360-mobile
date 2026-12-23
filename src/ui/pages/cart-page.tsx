@@ -66,7 +66,7 @@ export function CartPage() {
             <Tile tone="green" style={{ width: 36, height: 36 }}><Icon name="tag" className="sm" /></Tile>
             <span style={{ flex: 1, fontWeight: 500 }}>{t("discount")}</span>
             <span style={{ width: 120 }}>
-              <input className="input amt" style={{ textAlign: "right", border: 0, boxShadow: "none", padding: 0, fontWeight: 600 }} inputMode="numeric" placeholder={formatMoney(0)} value={cart.cart.discount || ""} onChange={(e) => cart.setDiscount(parseAmount(e.target.value) || 0)} />
+              <input className="input amt" style={{ textAlign: "right", border: 0, background: "none", boxShadow: "none", padding: 0, fontWeight: 600 }} inputMode="numeric" placeholder={formatMoney(0)} value={cart.cart.discount || ""} onChange={(e) => cart.setDiscount(parseAmount(e.target.value) || 0)} />
             </span>
           </label>
           <div className="card" style={{ padding: "14px 16px" }}>

@@ -19,7 +19,7 @@ const KEY = "sb2.theme";
 const PALETTE_KEY = "sb2.palette";
 /** The colour themes. "ledger" is the original teal look and sets no attribute. */
 export const PALETTES = [
-  { id: "ledger", swatch: ["#007563", "#e3f1ee"] },
+  { id: "ledger", swatch: ["#0f4c5c", "#e0f2fe"] },
   { id: "botanical", swatch: ["#2f5d62", "#5e8c61"] },
   { id: "oxford", swatch: ["#14213d", "#fca311"] },
   { id: "jade", swatch: ["#258640", "#b7ebc6"] },
@@ -27,7 +27,7 @@ export const PALETTES = [
 export type PaletteId = (typeof PALETTES)[number]["id"];
 const isPalette = (v: string | null): v is PaletteId => PALETTES.some((p) => p.id === v);
 const THEME_COLOR: Record<PaletteId, Record<ResolvedTheme, string>> = {
-  ledger: { light: "#f5f6f8", dark: "#0f1722" },
+  ledger: { light: "#f8fafc", dark: "#0b1220" },
   botanical: { light: "#e8efe9", dark: "#0f1722" },
   oxford: { light: "#f6f6f7", dark: "#0f1722" },
   jade: { light: "#f5f8f6", dark: "#0f1722" },

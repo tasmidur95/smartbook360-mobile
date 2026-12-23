@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   icons: { icon: withBase("/icon-192.png"), apple: withBase("/icon-192.png") },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f5f6f8" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f8fafc" };
 
 const THEME_INIT = `try{var t=localStorage.getItem("sb2.theme");var r=t==="dark"?"dark":(t===null||t==="system")&&matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light";var d=document.documentElement;d.dataset.theme=r;d.style.colorScheme=r;var p=localStorage.getItem("sb2.palette");if(p&&p!=="ledger")d.dataset.palette=p;}catch(e){}`;
 

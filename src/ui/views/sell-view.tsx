@@ -28,7 +28,8 @@ export function SellView() {
   const voice = useVoiceSearch(setTerm);
 
   const categories = useMemo(() => ["all", ...categoriesOf(products)], [products]);
-  const visible = useMemo(() => products.filter((p) => (category === "all" || p.category === category) && matchesSearch(p, term)).slice(0, 120), [products, category, term]);
+  const matched = useMemo(() => products.filter((p) => (category === "all" || p.category === category) && matchesSearch(p, term)), [products, category, term]);
+  const visible = matched.slice(0, 120);
   const label = (c: string) => (c === "all" ? t("all") : messages.en[`cat_${c}`] ? t(`cat_${c}`) : c);
 
   const add = (p: Product, delta: number) => {
@@ -41,25 +42,31 @@ export function SellView() {
     <>
       <div className="topbar">
         <h1>{t("newSale")}</h1>
-        <button className="chip on" style={{ display: "flex", alignItems: "center", gap: 6, height: 40, background: "var(--surface)", color: "var(--ink)", borderColor: "var(--line)" }} onClick={() => layers.open("s-cust", { kind: "customer", allowWalkIn: true, selectedId: customer.id, onPick: (p) => cart.setCustomer(p) } satisfies PartyPickerPayload)}>
+        <button className="chip" onClick={() => layers.open("s-cust", { kind: "customer", allowWalkIn: true, selectedId: customer.id, onPick: (p) => cart.setCustomer(p) } satisfies PartyPickerPayload)}>
           <Icon name="user" className="sm" />
           <span style={{ maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis" }}>{isWalkIn(customer) ? t("walkIn") : customer.name}</span>
         </button>
       </div>
       <div className="pad stack" style={{ paddingBottom: 96 }}>
-        <div className="search">
-          <Icon name="search" />
-          <input className="input" value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t("search")} autoComplete="off" />
-          <button className="sbtn" onClick={voice} aria-label="Voice">
-            <Icon name="mic" />
-          </button>
-        </div>
-        <div className="chips">
-          {categories.map((c) => (
-            <button key={c} className={`chip ${category === c ? "on" : ""}`} onClick={() => setCategory(c)}>
-              {label(c)}
+        <div className="card sellbar">
+          <div className="search">
+            <Icon name="search" />
+            <input className="input" value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t("search")} autoComplete="off" />
+            <button className="sbtn" onClick={voice} aria-label="Voice">
+              <Icon name="mic" />
             </button>
-          ))}
+          </div>
+          <div className="chips">
+            {categories.map((c) => (
+              <button key={c} className={`chip ${category === c ? "on" : ""}`} onClick={() => setCategory(c)}>
+                {label(c)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="cap-h">
+          <span>{category === "all" ? t("products") : label(category)}</span>
+          <b>{localDigits(matched.length)} {t("items")}</b>
         </div>
         <div className="pgrid">
           {visible.map((p) => {

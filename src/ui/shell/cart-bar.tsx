@@ -18,12 +18,10 @@ export function CartBar() {
   return (
     <div id="cartbar" className={show ? "on" : ""}>
       <button className="press" onClick={() => layers.open("p-cart")}>
-        <span style={{ textAlign: "left" }}>
-          <small>{localDigits(totals.qty)} {t("items")}</small>
-          <b className="amt">{formatMoney(totals.total)}</b>
-        </span>
+        <span className="cnt">{localDigits(totals.qty)} {t("items")}</span>
+        <span className="lbl">{t("reviewCart")}</span>
         <span className="go">
-          <span>{t("reviewCart")}</span>
+          <span className="amt">{formatMoney(totals.total)}</span>
           <Icon name="right" className="sm" />
         </span>
       </button>

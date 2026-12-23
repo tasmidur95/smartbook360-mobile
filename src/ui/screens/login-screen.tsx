@@ -10,12 +10,13 @@ import { useSession } from "@/state/session-provider";
 import { Icon } from "../common/icon";
 import { Tile } from "../common/primitives";
 
-/** Public demo sign-ins created by the API's development seeder (DemoUserSeeder). Their password is public on purpose. */
+/** Public demo sign-ins created by the API's demo seeder (smartbook360-api/src/seed). Their password is public on purpose. */
 const DEMO_PASSWORD = "12345678";
-const DEMO_USERS = [["owner@sb360.com", "demoOwner", "store"], ["acc@dsb360.com", "demoAccountant", "chart"], ["cashier@dsb360.com", "demoCashier", "cart"],
+const demoEmail = (login: string, shop?: string) => `${login}@${shop ? `${shop}.` : ""}${env.demoEmailDomain}`;
+const DEMO_USERS = [[demoEmail("owner"), "demoOwner", "store"], [demoEmail("accountant"), "demoAccountant", "chart"], [demoEmail("cashier"), "demoCashier", "cart"],
   // Other target businesses (created by the API's shop seeders); the label is shown as is, in both languages.
-  ["owner@plastic.sb360.com", "Plastic shop", "box"], ["owner@sanitary.sb360.com", "Sanitary & tiles", "tag"],
-  ["owner@fishfeed.sb360.com", "Fish feed & medicine", "chart"], ["owner@general.sb360.com", "General store", "store"]] as const;
+  [demoEmail("owner", "plastic"), "Plastic shop", "box"], [demoEmail("owner", "sanitary"), "Sanitary & tiles", "tag"],
+  [demoEmail("owner", "fishfeed"), "Fish feed & medicine", "chart"], [demoEmail("owner", "general"), "General store", "store"]] as const;
 
 export function LoginScreen({ hidden }: { hidden: boolean }) {
   const { t, toggle } = useI18n();
