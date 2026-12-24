@@ -18,6 +18,7 @@ export function productFromLevel(l: StockLevelDto): Product {
     low: !!l.isLow,
     lowAt: Math.max(l.reorderLevel ?? 0, l.minimumStock ?? 0),
     taxProfileId: l.taxProfileId ?? null,
+    taxMissing: l.taxMissing ?? false,
   };
 }
 

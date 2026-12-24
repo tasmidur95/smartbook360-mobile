@@ -19,6 +19,7 @@ export function CartPage() {
   const { lines, subtotal, discount, tax, total } = cart.totals;
   // The API can't book a sale worth nothing, so a discount has to leave something to pay.
   const nothingToPay = lines.length > 0 && Math.round(total) <= 0;
+  const taxMissing = lines.some((l) => l.product.taxMissing);
   const customer = cart.cart.customer;
   const change = (p: (typeof lines)[number]["product"], d: number) => {
     const limit = cart.change(p, d);
@@ -32,7 +33,7 @@ export function CartPage() {
       right={<button className="btn sm ghost" style={{ color: "var(--rose)" }} onClick={cart.clear}>{t("clear")}</button>}
       footer={
         <div className="page-f">
-          <button className="btn primary block" disabled={!lines.length || nothingToPay} onClick={() => layers.open("s-checkout")}>
+          <button className="btn primary block" disabled={!lines.length || nothingToPay || taxMissing} onClick={() => layers.open("s-checkout")}>
             {t("charge")} {lines.length ? formatMoney(total) : ""}
           </button>
         </div>
@@ -51,6 +52,7 @@ export function CartPage() {
                   <span className="s amt" style={{ display: "block" }}>
                     {formatMoney(p.price)} × {localDigits(qty)} = <b style={{ color: "var(--ink)" }}>{formatMoney(p.price * qty)}</b>
                   </span>
+                  {p.taxMissing && <span className="warn-t" style={{ display: "block", fontSize: 13 }}>{t("taxMissing")}</span>}
                 </span>
                 <Stepper value={qty} onMinus={() => change(p, -1)} onPlus={() => change(p, 1)} />
               </div>
@@ -77,6 +79,7 @@ export function CartPage() {
             {tax > 0 && <div className="kv"><span>{t("vat")}</span><span className="amt">{formatMoney(tax)}</span></div>}
             <div className="kv total"><span>{t("total")}</span><span className="amt">{formatMoney(total)}</span></div>
             {nothingToPay && <p className="warn-t" role="alert" style={{ fontSize: 13, marginTop: 8 }}>{t("discountTooBig")}</p>}
+            {taxMissing && <p className="warn-t" role="alert" style={{ fontSize: 13, marginTop: 8 }}>{t("taxMissingHint")}</p>}
           </div>
         </>
       )}

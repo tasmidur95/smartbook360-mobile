@@ -15,6 +15,6 @@ export class ApiTaxSettings implements TaxSettings {
       listAll<TaxRateDto>(this.http, Endpoints.taxRates),
       this.http.get<OrganizationDto>(Endpoints.organization),
     ]);
-    return { profiles, rates, pricesIncludeTax: shop.pricesIncludeTax, precision: shop.moneyPrecision ?? 2 };
+    return { profiles, rates, vatRegistered: shop.vatRegistered, pricesIncludeTax: shop.pricesIncludeTax, precision: shop.moneyPrecision ?? 2 };
   }
 }

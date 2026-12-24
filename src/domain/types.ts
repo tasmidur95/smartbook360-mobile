@@ -28,6 +28,8 @@ export interface Product {
   /** At or below this many the item counts as low (0 = no limit set). */
   lowAt?: number;
   taxProfileId?: string | null;
+  /** No VAT choice (taxed, zero-rated or exempt) yet: the API refuses to sell it. */
+  taxMissing?: boolean;
 }
 
 export interface Party {

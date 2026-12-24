@@ -13,7 +13,9 @@ export interface TaxComponent {
 /** What a tax profile from Settings → Tax gives, and the current rates with what they apply to. */
 export interface TaxSetup {
   profiles: { id: string; rates: { taxCode: string; sequence: number; isCompound: boolean; currentRate: number | null }[] }[];
-  rates: { code: string; appliesTo: "output" | "input" | "both"; isActive: boolean }[];
+  rates: { code: string; taxKind?: string; appliesTo: "output" | "input" | "both"; isActive: boolean }[];
+  /** false: the business is not VAT-registered, so its sales carry no VAT or supplementary duty. */
+  vatRegistered?: boolean;
   pricesIncludeTax: boolean;
   precision: number;
 }
@@ -64,9 +66,13 @@ export function taxesFor(profileId: string | null | undefined, setup: TaxSetup, 
     .flatMap((r) => {
       const rate = byCode.get(r.taxCode);
       if (r.currentRate == null || !rate || !rate.isActive || (rate.appliesTo !== "both" && rate.appliesTo !== side)) return [];
+      if (side === "output" && setup.vatRegistered === false && REGISTERED_ONLY.includes(rate.taxKind ?? "vat")) return [];
       return [{ code: r.taxCode, rate: r.currentRate, isCompound: r.isCompound }];
     });
 }
+
+/** Taxes only a VAT-registered business may charge. */
+const REGISTERED_ONLY = ["vat", "supplementary_duty"];
 
 /** The multiplier from net to tax-inclusive, e.g. 1.15 for one 15 % tax (compound taxes build on the ones before). */
 function taxFactor(taxes: TaxComponent[]): number {

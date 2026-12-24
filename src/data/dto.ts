@@ -16,6 +16,8 @@ export interface StockLevelDto {
   minimumStock?: number;
   reorderLevel?: number;
   taxProfileId?: string | null;
+  /** The product has no VAT choice yet, so the API refuses to sell it. */
+  taxMissing?: boolean;
 }
 
 export interface VariantDto {
@@ -36,11 +38,13 @@ export interface TaxProfileDto {
 
 export interface TaxRateDto {
   code: string;
+  taxKind?: string;
   appliesTo: "output" | "input" | "both";
   isActive: boolean;
 }
 
 export interface OrganizationDto {
+  vatRegistered?: boolean;
   pricesIncludeTax: boolean;
   moneyPrecision: number | null;
 }

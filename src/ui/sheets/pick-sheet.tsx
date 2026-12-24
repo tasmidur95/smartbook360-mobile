@@ -10,6 +10,7 @@ import { useI18n } from "@/state/i18n-provider";
 import { useLayers } from "@/state/layers-provider";
 import { useRemoteSearch } from "@/state/use-remote-search";
 import { useMoreProducts } from "@/state/use-more-products";
+import { ALL_CATEGORIES, CategoryChips } from "../common/category-chips";
 import { Icon } from "../common/icon";
 import { Sheet } from "../common/layers";
 import { Stepper, Tile } from "../common/primitives";
@@ -22,18 +23,21 @@ export function PickSheet() {
   const { draft, update } = useDocDraft();
   const layers = useLayers();
   const [term, setTerm] = useState("");
+  const [category, setCategory] = useState(ALL_CATEGORIES);
   const open = layers.isOpen("s-pick");
   useRemoteSearch(term, "items");
   useEffect(() => {
-    if (open) setTerm("");
+    if (!open) return;
+    setTerm("");
+    setCategory(ALL_CATEGORIES);
   }, [open]);
 
   const isCost = draft ? DOC_MODES[draft.mode].isCost : true;
-  const { visible, hasMore, loading, loadMore } = useMoreProducts(term, open);
+  const { visible, hasMore, loading, loadMore } = useMoreProducts(term, category === ALL_CATEGORIES ? null : category, open);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     body.current?.scrollTo({ top: 0 });
-  }, [term, open]);
+  }, [term, category, open]);
   if (!draft) return <Sheet id="s-pick" title="">{null}</Sheet>;
   const count = draft.lines.reduce((s, l) => s + l.qty, 0);
 
@@ -47,10 +51,15 @@ export function PickSheet() {
       subtitle={t(isCost ? "unitCost" : "unitPrice")}
       bodyRef={body}
       pinned={
-        <div className="search">
-          <Icon name="search" />
-          <input className="input" value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t("search")} autoComplete="off" />
-        </div>
+        <>
+          <div className="search">
+            <Icon name="search" />
+            <input className="input" value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t("search")} autoComplete="off" />
+          </div>
+          <div style={{ marginTop: 10 }}>
+            <CategoryChips value={category} onChange={setCategory} />
+          </div>
+        </>
       }
       footer={<button className="btn primary block" onClick={layers.back}>{t("pickDone")} · {localDigits(count)}</button>}
     >

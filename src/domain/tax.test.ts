@@ -35,6 +35,13 @@ describe("tax preview", () => {
     expect(r.total).toBe(230);
   });
 
+  it("charges no VAT when the business is not registered, and keeps a tax-inclusive price", () => {
+    const line = [{ quantity: 1, unitPrice: 115, taxProfileId: "std" }];
+    expect(computeCartTax(line, 0, setup({ vatRegistered: false }))).toMatchObject({ tax: 0, total: 115 });
+    expect(computeCartTax(line, 0, setup({ vatRegistered: false, pricesIncludeTax: true }))).toMatchObject({ net: 115, tax: 0, total: 115 });
+    expect(computeCartTax(line, 0, setup({ vatRegistered: true })).tax).toBe(17.25);
+  });
+
   it("charges a compound tax on the net plus the taxes before it", () => {
     const r = computeCartTax([{ quantity: 1, unitPrice: 100, taxProfileId: "dual" }], 0, setup());
     // SD 10 = 10; VAT 15% of (100 + 10) = 16.5

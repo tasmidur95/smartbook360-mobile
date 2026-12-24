@@ -2,11 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { Permission } from "@/core/auth/session";
-import { categoriesOf, matchesSearch, stockState } from "@/domain/stock";
+import { matchesSearch, stockState } from "@/domain/stock";
 import { isWalkIn, type Product } from "@/domain/types";
 import { localDigits } from "@/core/util/digits";
 import { formatMoney, monogram } from "@/core/util/money";
-import { messages } from "@/i18n/messages";
 import { useCart } from "@/state/cart-provider";
 import { useI18n } from "@/state/i18n-provider";
 import { useLayers } from "@/state/layers-provider";
@@ -14,6 +13,7 @@ import { useRemoteSearch } from "@/state/use-remote-search";
 import type { PartyPickerPayload } from "@/state/party-picker";
 import { useSession } from "@/state/session-provider";
 import { useShop } from "@/state/shop-provider";
+import { CategoryChips, useCategoryLabel } from "../common/category-chips";
 import { Icon } from "../common/icon";
 import { Empty, Stepper, Tile } from "../common/primitives";
 import { useVoiceSearch } from "../common/use-voice-search";
@@ -30,10 +30,9 @@ export function SellView() {
   useRemoteSearch(term);
   const voice = useVoiceSearch(setTerm);
 
-  const categories = useMemo(() => ["all", ...categoriesOf(products)], [products]);
   const matched = useMemo(() => products.filter((p) => (category === "all" || p.category === category) && matchesSearch(p, term)), [products, category, term]);
   const visible = matched.slice(0, 120);
-  const label = (c: string) => (c === "all" ? t("all") : messages.en[`cat_${c}`] ? t(`cat_${c}`) : c);
+  const label = useCategoryLabel();
 
   const add = (p: Product, delta: number) => {
     if (!can(Permission.SalesCreate)) return layers.toast(t("needPerm"));
@@ -60,13 +59,7 @@ export function SellView() {
               <Icon name="mic" />
             </button>
           </div>
-          <div className="chips">
-            {categories.map((c) => (
-              <button key={c} className={`chip ${category === c ? "on" : ""}`} onClick={() => setCategory(c)}>
-                {label(c)}
-              </button>
-            ))}
-          </div>
+          <CategoryChips value={category} onChange={setCategory} />
         </div>
         <div className="cap-h">
           <span>{category === "all" ? t("products") : label(category)}</span>
