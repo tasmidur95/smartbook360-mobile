@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { Permission } from "@/core/auth/session";
-import { mergeProducts as mergeInto } from "@/domain/stock";
+import { keepFound, mergeProducts as mergeInto } from "@/domain/stock";
+import type { TaxSetup } from "@/domain/tax";
 import { WALK_IN, type CashToday, type Dashboard, type ExpenseCategory, type Party, type PaymentMethod, type Product, type PurchaseOrder, type WeekSales } from "@/domain/types";
 import type { Refresh } from "@/services/document-savers";
 import { useServices } from "./services-context";
@@ -14,6 +15,8 @@ export interface ShopData {
   customers: Party[];
   suppliers: Party[];
   methods: PaymentMethod[];
+  /** null until loaded, or when the person may not see it: totals are then shown without VAT on top. */
+  tax: TaxSetup | null;
   expenseCategories: ExpenseCategory[];
   dashboard: Dashboard | null;
   week: WeekSales;
@@ -27,8 +30,8 @@ export interface ShopData {
 }
 
 interface ShopActions {
-  /** Loads everything (after sign-in, or on "refresh"). */
-  loadAll: () => Promise<void>;
+  /** Loads everything (after sign-in, or on "refresh"). Resolves to false when the server couldn't be reached. */
+  loadAll: () => Promise<boolean>;
   /** Reloads only some parts (after a document changed them). */
   refresh: (parts: Refresh[]) => Promise<void>;
   /** Re-reads the figures that move with money (dashboard, week, balances, cash) a moment later. */
@@ -44,7 +47,7 @@ interface ShopActions {
 }
 
 const EMPTY_WEEK: WeekSales = { previous: [0, 0, 0, 0, 0, 0], today: 0, todayCount: 0 };
-const INITIAL: ShopData = { products: [], customers: [WALK_IN], suppliers: [], methods: [], expenseCategories: [], dashboard: null, week: EMPTY_WEEK, orders: [], cash: { in: 0, out: 0 }, syncedAt: null, loading: false, offline: false };
+const INITIAL: ShopData = { products: [], customers: [WALK_IN], suppliers: [], methods: [], tax: null, expenseCategories: [], dashboard: null, week: EMPTY_WEEK, orders: [], cash: { in: 0, out: 0 }, syncedAt: null, loading: false, offline: false };
 
 /** A reloaded order list keeps the lines already read for orders that are still there. */
 const keepLines = (fresh: PurchaseOrder[], old: PurchaseOrder[]): PurchaseOrder[] =>
@@ -65,7 +68,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const loaders = useMemo(
     () => ({
-      products: async () => patch({ products: await s.catalog.load(can(Permission.InventoryView)) }),
+      products: async () => {
+        const fresh = await s.catalog.load(can(Permission.InventoryView));
+        setData((d) => ({ ...d, products: keepFound(fresh, d.products) }));
+      },
       customers: async () => patch({ customers: [WALK_IN, ...(await s.customers.list())] }),
       suppliers: async () => patch({ suppliers: await s.suppliers.list() }),
       orders: async () => {
@@ -73,6 +79,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         setData((d) => ({ ...d, orders: keepLines(fresh, d.orders) }));
       },
       methods: async () => patch({ methods: await s.methods.list() }),
+      tax: async () => patch({ tax: await s.taxes.load() }),
       categories: async () => patch({ expenseCategories: await s.expenses.categories() }),
       week: async () => patch({ week: await s.reports.week() }),
       dashboard: async () => patch({ dashboard: await s.reports.dashboard() }),
@@ -85,14 +92,18 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     const results = await Promise.allSettled(names.map((n) => loaders[n]()));
     const network = results.some((r) => r.status === "rejected" && (r.reason as { network?: boolean })?.network);
     patch({ offline: network });
+    return !network;
   }, [loaders, patch]);
+
+  const moneyParts = useCallback((): (keyof typeof loaders)[] => [...(can(Permission.ReportsView) ? (["dashboard"] as const) : []), ...(can(Permission.MoneyView) ? (["cash"] as const) : [])], [can]);
 
   const loadAll = useCallback(async () => {
     patch({ loading: true });
-    const money: (keyof typeof loaders)[] = can(Permission.ReportsView) ? ["dashboard", "cash"] : [];
-    await run(["methods", "products", "customers", "suppliers", "categories", "orders", "week", ...money]);
-    patch({ loading: false, syncedAt: new Date() });
-  }, [run, can, patch]);
+    const online = await run(["methods", "tax", "products", "customers", "suppliers", "categories", "orders", "week", ...moneyParts()]);
+    // The time shown is the last time the figures really came from the server.
+    patch(online ? { loading: false, syncedAt: new Date() } : { loading: false });
+    return online;
+  }, [run, moneyParts, patch]);
 
   const refresh = useCallback(
     async (parts: Refresh[]) => {
@@ -105,9 +116,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const refreshMoney = useCallback(() => {
     if (moneyTimer.current) clearTimeout(moneyTimer.current);
     moneyTimer.current = setTimeout(() => {
-      void run(["week", "customers", "suppliers", ...(can(Permission.ReportsView) ? (["dashboard", "cash"] as const) : [])]);
+      void run(["week", "customers", "suppliers", ...moneyParts()]);
     }, 400);
-  }, [run, can]);
+  }, [run, moneyParts]);
 
   const actions = useMemo<Omit<ShopActions, "findProduct">>(
     () => ({

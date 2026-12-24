@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { toEnglishDigits } from "@/core/util/digits";
 import { useServices } from "./services-context";
 import { useShop } from "./shop-provider";
 
@@ -15,7 +16,7 @@ export function useRemoteSearch(term: string, kind: "catalog" | "items" = "catal
   known.current = products;
 
   useEffect(() => {
-    const q = term.trim();
+    const q = toEnglishDigits(term.trim());
     if (q.length < 2) return;
     let live = true;
     const id = setTimeout(async () => {

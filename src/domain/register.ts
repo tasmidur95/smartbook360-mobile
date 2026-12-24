@@ -16,7 +16,11 @@ export interface RegisterState {
 export const expectedDrawer = (opening: number, cash: CashToday): number => opening + cash.in - cash.out;
 
 export type CloseOutcome = "balanced" | "short" | "over";
-export const closeOutcome = (counted: number, expected: number): CloseOutcome => (counted === expected ? "balanced" : counted < expected ? "short" : "over");
+/** Compared in whole taka, because that is what is counted and shown. */
+export const closeOutcome = (counted: number, expected: number): CloseOutcome => {
+  const diff = Math.round(counted) - Math.round(expected);
+  return diff === 0 ? "balanced" : diff < 0 ? "short" : "over";
+};
 
 /** Is a saved register today's, and open? */
 export function isOpenToday(state: RegisterState | null, today: string): boolean {

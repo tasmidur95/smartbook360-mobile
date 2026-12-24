@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatDate } from "@/core/util/dates";
 import { errorMessage } from "@/core/http/api-error";
 import { localDigits } from "@/core/util/digits";
@@ -13,6 +13,7 @@ import { useShop } from "@/state/shop-provider";
 import { useDocActions } from "@/state/use-doc-actions";
 import { IconButton, Page } from "../common/layers";
 import { Empty, Pill } from "../common/primitives";
+import { useBusy } from "../common/use-busy";
 
 type Stage = "open" | "received" | "cancelled";
 const stageOf = (o: PurchaseOrder): Stage => (isOpenOrder(o) ? "open" : o.status.toLowerCase() === "billed" ? "received" : "cancelled");
@@ -22,8 +23,9 @@ export function OrdersPage() {
   const { orders: repo } = useServices();
   const shop = useShop();
   const layers = useLayers();
-  const { openDoc } = useDocActions();
+  const { openDoc, canDoc } = useDocActions();
   const open = layers.isOpen("p-po");
+  const { busy, run } = useBusy();
 
   // Refresh the list whenever the page opens.
   useEffect(() => {
@@ -52,20 +54,31 @@ export function OrdersPage() {
 
   const receive = (o: PurchaseOrder) => {
     const party = shop.suppliers.find((s) => s.id === o.supplierId) ?? (o.supplierId ? { id: o.supplierId, name: o.supplier, phone: "", due: 0 } : null);
-    openDoc("purchase", { party, orderId: o.id, lines: (o.lines ?? []).map((l) => ({ variantId: l.variantId, name: l.name, qty: l.qty, price: l.price })) });
+    openDoc("purchase", { party, orderId: o.id, lines: (o.lines ?? []).map((l) => ({ variantId: l.variantId, name: l.name, qty: l.qty, price: l.price, taxProfileId: shop.findProduct(l.variantId)?.taxProfileId })) });
   };
-  const cancel = async (o: PurchaseOrder) => {
-    try {
-      await repo.cancel(o.id);
-      shop.setOrders(await repo.list());
-      layers.toast(t("tPOc"));
-    } catch (e) {
-      layers.toast(errorMessage(e));
-    }
+  // Cancelling can't be undone and the button sits next to Receive, so the first tap only asks.
+  const [asking, setAsking] = useState<string | null>(null);
+  useEffect(() => {
+    if (!asking) return;
+    const id = setTimeout(() => setAsking(null), 4000);
+    return () => clearTimeout(id);
+  }, [asking]);
+  const cancel = (o: PurchaseOrder) => {
+    if (asking !== o.id) return setAsking(o.id);
+    setAsking(null);
+    void run(async () => {
+      try {
+        await repo.cancel(o.id);
+        shop.setOrders(await repo.list());
+        layers.toast(t("tPOc"));
+      } catch (e) {
+        layers.toast(errorMessage(e));
+      }
+    });
   };
 
   return (
-    <Page id="p-po" title={t("poT")} right={<IconButton icon="plus" label="Add" onClick={() => openDoc("po")} />}>
+    <Page id="p-po" title={t("poT")} right={canDoc("po") ? <IconButton icon="plus" label="Add" onClick={() => openDoc("po")} /> : undefined}>
       <section className="hm-card">
         <div className="hm-head">
           <h2>{t("poT")}</h2>
@@ -91,10 +104,10 @@ export function OrdersPage() {
                 {o.expected && <div className="faint" style={{ fontSize: 12 }}>{t("expectedL")} {formatDate(o.expected)}</div>}
                 <b className="amt" style={{ fontSize: 17 }}>{formatMoney(o.total)}</b>
               </div>
-              {stage === "open" && (
+              {stage === "open" && canDoc("purchase") && (
                 <div className="row">
-                  <button className="btn sm ghost" onClick={() => void cancel(o)}>{t("cancelL")}</button>
-                  <button className="btn sm dark" disabled={!o.lines} onClick={() => receive(o)}>{t("receive")}</button>
+                  <button className="btn sm ghost" style={asking === o.id ? { color: "var(--rose)" } : undefined} disabled={busy} onClick={() => cancel(o)}>{t(asking === o.id ? "cancelSure" : "cancelL")}</button>
+                  <button className="btn sm dark" disabled={!o.lines || busy} onClick={() => receive(o)}>{t("receive")}</button>
                 </div>
               )}
             </div>

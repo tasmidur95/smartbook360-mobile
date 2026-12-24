@@ -17,6 +17,8 @@ const META: Record<TxType, { tone: Tone; icon: string; label: string }> = {
   purchase: { tone: "amber", icon: "bag", label: "txPurchase" },
   sreturn: { tone: "rose", icon: "undo", label: "txSRet" },
   spay: { tone: "amber", icon: "wallet", label: "txSpay" },
+  refundOut: { tone: "rose", icon: "undo", label: "txRefundOut" },
+  refundIn: { tone: "blue", icon: "undo", label: "txRefundIn" },
 };
 
 export const txLabelKey = (type: TxType) => META[type].label;

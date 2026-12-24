@@ -37,7 +37,12 @@ export function SessionProvider({ children, onLost }: { children: ReactNode; onL
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const session = await auth.refresh();
+      let session = await auth.refresh();
+      // Opening the app on a weak connection must not look like being signed out: try a little longer first.
+      for (let i = 0; alive && !session && auth.unreachable && i < 3; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        session = await auth.refresh();
+      }
       if (!alive) return;
       if (!session) return setStatus("anonymous");
       try {

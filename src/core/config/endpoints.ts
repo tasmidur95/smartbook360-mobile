@@ -12,6 +12,9 @@ export const Endpoints = {
   suppliers: `${API}/suppliers`,
   /** The API lists only items due on or before `on` (default today), so ask for everything still open. */
   partyDue: (kind: "customer" | "supplier") => `${API}/parties/${kind}/due?on=2099-12-31`,
+  organization: `${API}/organization`,
+  taxProfiles: `${API}/tax-profiles`,
+  taxRates: `${API}/tax-rates`,
   paymentMethods: `${API}/payment-methods`,
   payments: { base: `${API}/payments`, receive: `${API}/payments/receive`, pay: `${API}/payments/pay` },
   expenses: `${API}/expenses`,

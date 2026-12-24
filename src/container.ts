@@ -10,7 +10,8 @@ import { ApiStockAdjuster } from "@/data/inventory";
 import { ApiOrderRepository } from "@/data/orders";
 import { PartyGateway } from "@/data/parties";
 import { PartySettlement, PaymentMethodRepository } from "@/data/payments";
-import type { DocumentReader, DueSchedule, ExpenseRepository, OrderRepository, PartyDirectory, PaymentMethods, ProductCatalog, ReportRepository, ReturnGateway, SettlementGateway } from "@/data/ports";
+import { ApiTaxSettings } from "@/data/taxes";
+import type { DocumentReader, DueSchedule, ExpenseRepository, OrderRepository, PartyDirectory, PaymentMethods, ProductCatalog, ReportRepository, ReturnGateway, SettlementGateway, TaxSettings } from "@/data/ports";
 import { ApiReportRepository } from "@/data/reports";
 import { purchaseReturns, saleReturns } from "@/data/returns";
 import { OrderSaver, PurchaseSaver, ReturnSaver, type DocumentSavers } from "./services/document-savers";
@@ -25,6 +26,7 @@ export interface Services {
   customers: PartyDirectory;
   suppliers: PartyDirectory;
   methods: PaymentMethods;
+  taxes: TaxSettings;
   collections: SettlementGateway;
   supplierPayments: SettlementGateway;
   sales: SaleService;
@@ -48,7 +50,7 @@ export function createServices(options: ContainerOptions): Services {
   const tokens = new InMemoryAccessTokenStore();
   // The http client needs to renew sessions and the auth service needs the http client: break the cycle with a late-bound function.
   let auth!: AuthService;
-  const http = new FetchHttpClient({ tokens, refresh: async () => !!(await auth.refresh()), onSessionLost: options.onSessionLost, networkMessage: options.networkMessage });
+  const http = new FetchHttpClient({ tokens, refresh: () => auth.renew(), onSessionLost: options.onSessionLost, networkMessage: options.networkMessage });
   auth = new AuthService(http, tokens);
 
   const orders = new ApiOrderRepository(http);
@@ -60,6 +62,7 @@ export function createServices(options: ContainerOptions): Services {
     customers: new PartyGateway(http, "customer"),
     suppliers: new PartyGateway(http, "supplier"),
     methods: new PaymentMethodRepository(http),
+    taxes: new ApiTaxSettings(http),
     collections: new PartySettlement(http, "customer"),
     supplierPayments: new PartySettlement(http, "supplier"),
     sales: new SaleService(new SaleRepository(http)),

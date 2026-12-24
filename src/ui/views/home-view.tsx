@@ -65,12 +65,14 @@ export function HomeView() {
   const { go, goStock } = useNav();
   const register = useRegister();
   const layers = useLayers();
-  const { openDoc } = useDocActions();
+  const { openDoc, canDoc } = useDocActions();
   const now = useClock();
   const [more, setMore] = useState(false);
   const d = shop.dashboard;
   const canReports = can(Permission.ReportsView);
   const shopName = me?.tenant.name ?? "";
+  /** A figure this person may not see is a dash, never a false zero. */
+  const money = (n: number | undefined) => (canReports ? formatMoney(n ?? 0) : "—");
 
   const today = d?.todaySales ?? shop.week.today;
   const customerDue = d?.customerDue ?? sum(shop.customers, (c) => c.due);
@@ -82,7 +84,8 @@ export function HomeView() {
   const openOrders = shop.orders.filter(isOpenOrder).length;
   const alertCount = low + out;
   const orders = shop.week.todayCount;
-  const week = [...shop.week.previous, today];
+  // All seven bars from the same source: the dashboard's figure for today leaves out VAT and returns.
+  const week = [...shop.week.previous, shop.week.today];
 
   const alerts: Alert[] = [];
   if (out) alerts.push({ key: "out", tone: "amber", title: t("hOutN", { n: out }), sub: t("hOutSub"), action: { label: t("hAddGoods"), run: () => goStock("out") } });
@@ -92,16 +95,17 @@ export function HomeView() {
   if (dueCustomers) alerts.push({ key: "due", tone: "blue", title: t("hCollN", { n: dueCustomers }), sub: t("hCollSub2"), amount: formatMoney(customerDue), action: { label: t("collect"), run: () => layers.open("p-dues") } });
 
   const snaps: { key: string; label: string; value: string; rose?: boolean; run?: () => void }[] = [
-    { key: "cust", label: t("hCustDue"), value: formatMoney(customerDue), run: () => layers.open("p-dues") },
-    { key: "exp", label: t("hTodayExp"), value: formatMoney(d?.todayExpenses ?? 0), run: () => layers.open("p-report") },
-    { key: "co", label: t("hCoDue"), value: formatMoney(supplierDue), rose: true, run: () => layers.open("p-sup") },
-    { key: "buy", label: t("hTodayBuy"), value: formatMoney(d?.todayPurchases ?? 0), run: () => layers.open("p-report", "purch") },
+    { key: "cust", label: t("hCustDue"), value: money(customerDue), run: () => layers.open("p-dues") },
+    { key: "exp", label: t("hTodayExp"), value: money(d?.todayExpenses), run: () => layers.open("p-report") },
+    { key: "co", label: t("hCoDue"), value: money(supplierDue), rose: true, run: () => layers.open("p-sup") },
+    { key: "buy", label: t("hTodayBuy"), value: money(d?.todayPurchases), run: () => layers.open("p-report", "purch") },
   ];
 
+  const canCollect = canReports && can(Permission.PaymentsReceive);
   const quickActions: { icon: string; label: string; tone: "" | "amber" | "rose" | "blue"; run: () => void }[] = [
-    { icon: "wallet", label: t("qCollect"), tone: "", run: () => layers.open("p-dues") },
-    { icon: "out", label: t("qExpense"), tone: "rose", run: () => layers.open("s-exp") },
-    { icon: "bag", label: t("qPurchase"), tone: "blue", run: () => openDoc("purchase") },
+    ...(canCollect ? [{ icon: "wallet", label: t("qCollect"), tone: "" as const, run: () => layers.open("p-dues") }] : []),
+    ...(can(Permission.ExpensesCreate) ? [{ icon: "out", label: t("qExpense"), tone: "rose" as const, run: () => layers.open("s-exp") }] : []),
+    ...(canDoc("purchase") ? [{ icon: "bag", label: t("qPurchase"), tone: "blue" as const, run: () => openDoc("purchase") }] : []),
     { icon: "box", label: t("qStock"), tone: "amber", run: () => goStock(out ? "out" : "all") },
   ];
 
@@ -142,14 +146,14 @@ export function HomeView() {
               <small>{t("todaySales")}</small>
               <b className="v amt">{formatMoney(today)}</b>
               <span className="s">
-                {t("hMonth")}: <b className="amt">{formatMoney(d?.monthSales ?? 0)}</b> · {t("hOrdersShort")}: <b>{localDigits(orders)}</b>
+                {t("hMonth")}: <b className="amt">{money(d?.monthSales)}</b> · {t("hOrdersShort")}: <b>{localDigits(orders)}</b>
               </span>
             </div>
             <div>
               <small>{t("hCash")}</small>
-              <b className="v cash amt">{formatMoney(d?.cashBalance ?? 0)}</b>
+              <b className="v cash amt">{money(d?.cashBalance)}</b>
               <span className="s">
-                {t("hDigital")}: <b className="amt">{formatMoney((d?.bankBalance ?? 0) + (d?.walletBalance ?? 0))}</b>
+                {t("hDigital")}: <b className="amt">{money((d?.bankBalance ?? 0) + (d?.walletBalance ?? 0))}</b>
               </span>
             </div>
           </div>
@@ -170,7 +174,7 @@ export function HomeView() {
                 </div>
                 <div>
                   <small>{t("hProfit")}</small>
-                  <b className="amt">{canReports ? formatMoney(d?.monthNetProfit ?? 0) : "—"}</b>
+                  <b className="amt">{money(d?.monthNetProfit)}</b>
                 </div>
               </div>
               <div className="hm-week">

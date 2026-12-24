@@ -1,11 +1,18 @@
 import type { Dashboard, DayReport, DueDoc, ExpenseCategory, Party, PaymentMethod, Product, PurchaseOrder, ReturnSource, WeekSales, CashToday, TxRecord } from "@/domain/types";
 import type { DocumentApi, PaymentInput } from "@/domain/booking";
+import type { TaxSetup } from "@/domain/tax";
 import type { SaleDto, PurchaseDto } from "./dto";
 
 /** One way of listing sellable products (stock levels, or the plain item lookup). Open for new sources, closed for change. */
 export interface ProductSource {
   list(): Promise<Product[]>;
   search(term: string): Promise<Product[]>;
+  page(term: string, page: number): Promise<ProductPage>;
+}
+
+export interface ProductPage {
+  items: Product[];
+  hasMore: boolean;
 }
 
 export interface ProductCatalog {
@@ -13,6 +20,10 @@ export interface ProductCatalog {
   search(term: string): Promise<Product[]>;
   /** Lookups for the scanner / pickers must return stock-less items too, so they use the item lookup. */
   searchItems(term: string): Promise<Product[]>;
+  /** The shop has more products than `load` brings, so lists must ask the server for the rest. */
+  readonly isPartial: boolean;
+  /** Products after the ones `load` brought; with a search term, all matches from the first page on. */
+  more(term: string, page: number): Promise<ProductPage>;
 }
 
 export interface PartyDirectory {
@@ -29,8 +40,12 @@ export interface PaymentMethods {
   list(): Promise<PaymentMethod[]>;
 }
 
+export interface TaxSettings {
+  load(): Promise<TaxSetup>;
+}
+
 export interface SettlementGateway {
-  settle(partyId: string, methodId: string, amount: number, key: string): Promise<void>;
+  settle(partyId: string, methodId: string, amount: number, reference: string | null, key: string): Promise<void>;
 }
 
 export type SaleBody = {
@@ -95,6 +110,7 @@ export interface ReturnInput {
   reason: string;
   /** null = credited against the balance instead of refunded. */
   refundMethodId: string | null;
+  refundReference: string | null;
   lines: { lineId: string; quantity: number; restock: boolean }[];
   key: string;
 }

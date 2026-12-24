@@ -1389,6 +1389,24 @@ body {
 .sheet.gap > .hd + * ~ * {
   margin-top: 14px;
 }
+/* Title, search and the main button stay put; only the list between them scrolls. The height is fixed so it doesn't jump while searching. */
+.sheet.framed {
+  height: 92%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.sheet.framed > * {
+  flex: none;
+}
+.sheet.framed > .sheet-b {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 14px 0;
+  border-radius: 20px;
+}
 #toast {
   position: absolute;
   left: 50%;
@@ -2001,8 +2019,11 @@ body {
 /* Bigger tap targets (at least 44px): easy with a thumb, even with wet or dusty hands. */
 .ibtn { width: 44px; height: 44px; }
 .langbtn { min-height: 44px; padding: 0 14px; font-size: 13px; }
-.btn.sm { min-height: 42px; padding: 8px 16px; font-size: 13.5px; font-weight: 600; }
-.chip { min-height: 40px; padding: 6px 16px; font-size: 13.5px; display: inline-flex; align-items: center; gap: 4px; }
+.btn.sm { min-height: 44px; padding: 8px 16px; font-size: 13.5px; font-weight: 600; }
+/* Small to look at, but still 44px to touch. */
+.link, .live-pill, .sbtn, .go { position: relative; }
+.link::after, .live-pill::after, .sbtn::after, .go::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
+.chip { min-height: 44px; padding: 6px 16px; font-size: 13.5px; display: inline-flex; align-items: center; gap: 4px; }
 .seg button { min-height: 44px; font-size: 13.5px; }
 
 /* Figures: same font as the text (Hind Siliguri); here only the size and equal-width digits. */

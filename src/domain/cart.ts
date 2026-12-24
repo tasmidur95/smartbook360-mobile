@@ -1,6 +1,7 @@
 import type { Party, Product } from "./types";
 import { WALK_IN } from "./types";
 import { newId } from "@/core/util/id";
+import { computeCartTax, type TaxSetup } from "./tax";
 
 export interface CartLine {
   productId: string;
@@ -54,18 +55,21 @@ export interface CartTotals {
   lines: ResolvedLine[];
   subtotal: number;
   discount: number;
+  /** VAT added on top; 0 when the shop's prices include it. */
+  tax: number;
   total: number;
   qty: number;
 }
 
-export function cartTotals(state: CartState, find: (id: string) => Product | undefined): CartTotals {
+export function cartTotals(state: CartState, find: (id: string) => Product | undefined, setup: TaxSetup | null = null): CartTotals {
   const lines = state.lines.flatMap((l) => {
     const product = find(l.productId);
     return product ? [{ product, qty: l.qty }] : [];
   });
   const subtotal = lines.reduce((s, l) => s + l.product.price * l.qty, 0);
   const discount = Math.min(state.discount, subtotal);
-  return { lines, subtotal, discount, total: subtotal - discount, qty: lines.reduce((s, l) => s + l.qty, 0) };
+  const tax = setup && !setup.pricesIncludeTax ? computeCartTax(lines.map((l) => ({ quantity: l.qty, unitPrice: l.product.price, taxProfileId: l.product.taxProfileId })), discount, setup).tax : 0;
+  return { lines, subtotal, discount, tax, total: subtotal - discount + tax, qty: lines.reduce((s, l) => s + l.qty, 0) };
 }
 
 /** Quick "cash received" amounts: exact, then the next 500 / 1000 / 5000 note. */

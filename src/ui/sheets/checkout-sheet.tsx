@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { cashSuggestions } from "@/domain/cart";
-import { changeDue, type SalePayment } from "@/domain/payment";
+import { withStock } from "@/domain/stock";
+import { changeDue, referenceFor, referenceMissing, type SalePayment } from "@/domain/payment";
 import { isWalkIn } from "@/domain/types";
 import { errorMessage } from "@/core/http/api-error";
 import { localDigits } from "@/core/util/digits";
@@ -19,6 +20,7 @@ import { useMethodLabel } from "../common/format-hooks";
 import { Icon } from "../common/icon";
 import { Sheet } from "../common/layers";
 import { Chips, Seg, Tile } from "../common/primitives";
+import { TxnRefField } from "../common/txn-ref-field";
 import { useBusy } from "../common/use-busy";
 
 const DUE = "due";
@@ -49,20 +51,21 @@ export function CheckoutSheet() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const options: (readonly [string, string])[] = [...methods.slice(0, 3).map((m) => [m.id, methodLabel(m.name, m.kind)] as const), [DUE, t("due")]];
+  const options: (readonly [string, string])[] = [...methods.map((m) => [m.id, methodLabel(m.name, m.kind)] as const), [DUE, t("due")]];
   const method = methods.find((m) => m.id === choice);
   const isCash = method?.kind === "cash";
-  const canConfirm = choice === DUE ? !isWalkIn(customer) : isCash ? received >= total : !!method;
+  // Whole taka, as shown: ৳3,217 covers a total of 3,217.40.
+  const enough = Math.round(received) >= Math.round(total);
+  const canConfirm = choice === DUE ? !isWalkIn(customer) : isCash ? enough : !!method && !referenceMissing(method, reference);
 
   const confirm = () =>
     run(async () => {
-      const payment: SalePayment = choice === DUE || !method ? { kind: "due" } : { kind: "now", method, tendered: isCash ? received : null, reference: reference.trim() || null };
+      const payment: SalePayment = choice === DUE || !method ? { kind: "due" } : { kind: "now", method, tendered: null, reference: referenceFor(method, reference) };
       try {
         const tx = await sales.book(cart.cart, cart.totals, payment, cart.attempt());
         lines.forEach(({ product, qty: q }) => {
           if (product.stock !== null) {
-            const left = Math.max(0, product.stock - q);
-            patchProduct(product.id, { stock: left, low: left > 0 && left <= 3 });
+            patchProduct(product.id, withStock(product, Math.max(0, product.stock - q)));
           }
         });
         cart.clear();
@@ -81,7 +84,7 @@ export function CheckoutSheet() {
         <div className="muted" style={{ fontSize: 13 }}>{t("amountDue")}</div>
         <div className="amt" style={{ fontSize: 40, fontWeight: 700 }}>{formatMoney(total)}</div>
       </div>
-      <Seg options={options} value={choice} onChange={setChoice} />
+      <Seg options={options} value={choice} onChange={(k) => { setChoice(k); setReference(""); }} />
       {isCash && (
         <div>
           <label className="field">
@@ -90,17 +93,12 @@ export function CheckoutSheet() {
           </label>
           <Chips style={{ marginTop: 10 }} options={cashSuggestions(total).map((v, i) => [String(v), i === 0 ? t("exact") : formatMoney(v)] as const)} onChange={(v) => setReceived(Number(v))} />
           <div className="kv" style={{ marginTop: 8 }}>
-            <span>{received >= total ? t("change") : t("needMore")}</span>
-            <b className="amt" style={{ color: received >= total ? "var(--brand-ink)" : "var(--rose)" }}>{formatMoney(received >= total ? changeDue(received, total) : total - received)}</b>
+            <span>{enough ? t("change") : t("needMore")}</span>
+            <b className="amt" style={{ color: enough ? "var(--brand-ink)" : "var(--rose)" }}>{formatMoney(enough ? changeDue(received, total) : total - received)}</b>
           </div>
         </div>
       )}
-      {method && !isCash && (
-        <label className="field">
-          <span>{t("txnId")}</span>
-          <input className="input" value={reference} onChange={(e) => setReference(e.target.value)} />
-        </label>
-      )}
+      <TxnRefField method={method} value={reference} onChange={setReference} />
       {choice === DUE && (
         <div>
           <button className="card press" style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "12px 14px" }} onClick={() => layers.open("s-cust", { kind: "customer", allowWalkIn: false, selectedId: customer.id, onPick: (p) => cart.setCustomer(p) } satisfies PartyPickerPayload)}>

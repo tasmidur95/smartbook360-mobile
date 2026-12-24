@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Permission } from "@/core/auth/session";
 import { errorMessage } from "@/core/http/api-error";
+import { toEnglishDigits } from "@/core/util/digits";
 import { matchCode, stockState } from "@/domain/stock";
 import type { Product } from "@/domain/types";
 import { useCart } from "@/state/cart-provider";
@@ -9,6 +11,7 @@ import { useI18n } from "@/state/i18n-provider";
 import { useLayers } from "@/state/layers-provider";
 import { useNav } from "@/state/nav-provider";
 import { useServices } from "@/state/services-context";
+import { useSession } from "@/state/session-provider";
 import { useShop } from "@/state/shop-provider";
 import { Icon } from "../common/icon";
 import { BackButton, Page } from "../common/layers";
@@ -23,6 +26,7 @@ export function ScanPage() {
   const shop = useShop();
   const cart = useCart();
   const layers = useLayers();
+  const { can } = useSession();
   const { go } = useNav();
   const open = layers.isOpen("p-scan");
   const initial = (layers.payload<Mode>("p-scan") ?? "sell") as Mode;
@@ -45,7 +49,7 @@ export function ScanPage() {
   };
 
   const handle = async (value: string) => {
-    const text = value.trim();
+    const text = toEnglishDigits(value.trim());
     if (!text) return;
     try {
       const product = await find(text);
@@ -57,11 +61,13 @@ export function ScanPage() {
       layers.unwind(1, () => {
         if (mode === "sell") {
           go("sell");
+          if (!can(Permission.SalesCreate)) return layers.toast(t("needPerm"));
           if (stockState(product) === "out") return layers.toast(t("tOut"));
-          cart.change(product, 1);
-          layers.toast(`${t("tAdded")} · ${product.name}`);
+          const limit = cart.change(product, 1);
+          layers.toast(limit === undefined ? `${t("tAdded")} · ${product.name}` : t("tMax", { n: limit }));
         } else {
           go("prod");
+          if (!can(Permission.InventoryAdjust)) return layers.toast(t("needPerm"));
           layers.open("s-adjust", { productId: product.id, mode: "in" });
         }
       });

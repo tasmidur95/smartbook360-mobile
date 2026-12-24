@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Permission } from "@/core/auth/session";
 import { errorMessage } from "@/core/http/api-error";
 import { toEnglishDigits } from "@/core/util/digits";
 import { formatMoney, monogram } from "@/core/util/money";
@@ -10,6 +11,7 @@ import type { PartyPickerPayload } from "@/state/party-picker";
 import { useI18n } from "@/state/i18n-provider";
 import { useLayers } from "@/state/layers-provider";
 import { useServices } from "@/state/services-context";
+import { useSession } from "@/state/session-provider";
 import { useShop } from "@/state/shop-provider";
 import { Icon } from "../common/icon";
 import { Sheet } from "../common/layers";
@@ -20,6 +22,7 @@ import { useBusy } from "../common/use-busy";
 export function PartySheet() {
   const { t } = useI18n();
   const services = useServices();
+  const { can } = useSession();
   const { customers, suppliers, addParty } = useShop();
   const layers = useLayers();
   const { busy, run } = useBusy();
@@ -39,7 +42,7 @@ export function PartySheet() {
   }, [open]);
 
   const all = supplier ? suppliers : customers.filter((c) => payload?.allowWalkIn || c.id !== WALK_IN.id);
-  const q = filter.trim().toLowerCase();
+  const q = toEnglishDigits(filter.trim().toLowerCase());
   const list = all.filter((p) => !q || p.name.toLowerCase().includes(q) || p.phone.includes(q)).slice(0, 80);
 
   const pick = (p: Party) => {
@@ -84,17 +87,17 @@ export function PartySheet() {
           </button>
         ))}
       </div>
-      <div className="card" style={{ padding: 14 }}>
+      {can(supplier ? Permission.SuppliersManage : Permission.CustomersManage) && <div className="card" style={{ padding: 14 }}>
         <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 10 }}>{t(supplier ? "newSupplier" : "newCust")}</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("name")} />
           <input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder={t("phone")} />
         </div>
-        <button className={`btn soft block ${busy ? "busy" : ""}`} style={{ marginTop: 10 }} onClick={add}>
+        <button className={`btn soft block ${busy ? "busy" : ""}`} style={{ marginTop: 10 }} disabled={!name.trim()} onClick={add}>
           <Icon name="plus" className="sm" />
-          <span>{t("add")}</span>
+          <span>{t(supplier ? "addSupplier" : "add")}</span>
         </button>
-      </div>
+      </div>}
     </Sheet>
   );
 }

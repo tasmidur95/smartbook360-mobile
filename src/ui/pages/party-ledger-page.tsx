@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Permission } from "@/core/auth/session";
 import { localDigits } from "@/core/util/digits";
 import { formatMoney, monogram, sum } from "@/core/util/money";
 import { formatBdPhoneForWa } from "@/core/util/phone";
@@ -35,6 +36,8 @@ interface LedgerProps {
 function PartyLedgerPage(props: LedgerProps) {
   const { t } = useI18n();
   const layers = useLayers();
+  const { can } = useSession();
+  const canSettle = can(props.kind === "customer" ? Permission.PaymentsReceive : Permission.PaymentsPay);
   const owing = props.parties.filter((p) => !isWalkIn(p) && p.due > 0).sort((a, b) => b.due - a.due);
   const settled = props.parties.filter((p) => !isWalkIn(p) && p.due === 0).slice(0, 40);
   const add = () => layers.open("s-cust", { kind: props.kind, allowWalkIn: false, manageOnly: true } satisfies PartyPickerPayload);
@@ -63,7 +66,7 @@ function PartyLedgerPage(props: LedgerProps) {
               </span>
               <b className="amt">{formatMoney(p.due)}</b>
               {props.rowExtra?.(p, false)}
-              <button className="btn sm dark" onClick={() => layers.open("s-collect", { kind: props.kind, partyId: p.id })}>{t(props.actionKey)}</button>
+              {canSettle && <button className="btn sm dark" onClick={() => layers.open("s-collect", { kind: props.kind, partyId: p.id })}>{t(props.actionKey)}</button>}
             </div>
           ))}
         </div>
@@ -112,7 +115,7 @@ export function DuesPage() {
       emptyHintKey="noDuesHint"
       settledKey="settled"
       actionKey="collect"
-      rowExtra={(p, settledRow) => (settledRow ? null : <button className="ibtn" style={{ width: 36, height: 36 }} onClick={() => remind(p)} aria-label={t("remind")}><Icon name="share" className="sm" /></button>)}
+      rowExtra={(p, settledRow) => (settledRow ? null : <button className="ibtn" onClick={() => remind(p)} aria-label={t("remind")}><Icon name="share" className="sm" /></button>)}
     />
   );
 }
@@ -120,7 +123,7 @@ export function DuesPage() {
 export function SuppliersPage() {
   const { t } = useI18n();
   const { suppliers } = useShop();
-  const { openDoc } = useDocActions();
+  const { openDoc, canDoc } = useDocActions();
   return (
     <PartyLedgerPage
       id="p-sup"
@@ -133,7 +136,7 @@ export function SuppliersPage() {
       emptyHintKey="noPayHint"
       settledKey="settledL"
       actionKey="pay"
-      rowExtra={(p, settledRow) => (settledRow ? <button className="btn sm ghost" onClick={() => openDoc("purchase", { party: p })}>{t("newPurchase")}</button> : null)}
+      rowExtra={(p, settledRow) => (settledRow && canDoc("purchase") ? <button className="btn sm ghost" onClick={() => openDoc("purchase", { party: p })}>{t("newPurchase")}</button> : null)}
     />
   );
 }

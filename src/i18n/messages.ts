@@ -81,7 +81,6 @@ const D: Record<"en" | "bn", Record<string, string>> = {
     change: "Change to return",
     needMore: "Short by",
     dueNote: "This amount will be added to the customer's dues.",
-    txnId: "Transaction ID (optional)",
     confirmSale: "Confirm",
     pickCust: "Select a customer for due sales",
     customerLbl: "Customer",
@@ -282,7 +281,6 @@ const D: Record<"en" | "bn", Record<string, string>> = {
     change: "ফেরত দিন",
     needMore: "কম আছে",
     dueNote: "এই টাকা ক্রেতার বাকিতে যোগ হবে।",
-    txnId: "ট্রানজেকশন আইডি (ঐচ্ছিক)",
     confirmSale: "নিশ্চিত করুন",
     pickCust: "বাকিতে বিক্রির জন্য ক্রেতা নির্বাচন করুন",
     customerLbl: "ক্রেতা",
@@ -708,6 +706,33 @@ Object.assign(D.bn, {
 });
 
 
+Object.assign(D.en, {
+  vat: "VAT",
+  addSupplier: "Add supplier",
+  needCost: "Enter the unit cost first",
+  discountTooBig: "The discount is as big as the bill. Leave something to pay.",
+  cancelSure: "Tap again to cancel",
+  tryAgain: "Try again",
+  loadMore: "Load more",
+  loadingMore: "Loading…",
+  noCashBook: "You can't see the cash book. Count the drawer; the owner can compare it.",
+  txRefundOut: "Refund paid",
+  txRefundIn: "Refund received",
+});
+Object.assign(D.bn, {
+  vat: "ভ্যাট",
+  addSupplier: "সরবরাহকারী যোগ করুন",
+  needCost: "আগে কেনা দাম লিখুন",
+  discountTooBig: "ডিসকাউন্ট পুরো বিলের সমান। বিলে অন্তত কিছু টাকা থাকতে হবে।",
+  cancelSure: "বাতিল করতে আবার চাপুন",
+  tryAgain: "আবার চেষ্টা করুন",
+  loadMore: "আরও দেখুন",
+  loadingMore: "লোড হচ্ছে…",
+  noCashBook: "আপনি ক্যাশের হিসাব দেখতে পারেন না। ক্যাশ গুনে লিখুন, মালিক মিলিয়ে নেবেন।",
+  txRefundOut: "ফেরত দেওয়া টাকা",
+  txRefundIn: "ফেরত পাওয়া টাকা",
+});
+
 Object.assign(D.en, { live: "Live", liveHint: "Updates every few seconds" });
 Object.assign(D.bn, { live: "লাইভ", liveHint: "কয়েক সেকেন্ড পরপর হালনাগাদ" });
 
@@ -1114,7 +1139,6 @@ Object.assign(D.bn, {
   hRecent: "সাম্প্রতিক লেনদেন",
   f1: "নিরাপদ ক্লাউড ব্যাকআপ",
   mNagad: "নগদ (Nagad)",
-  txnId: "বিকাশ/নগদ বা লেনদেন নম্বর (ঐচ্ছিক)",
   noMethods: "পেমেন্টের মাধ্যম সেট করা নেই",
   counterClose: "দিন শেষ (ক্যাশ মিলান)",
   closeHint: "হাতের নগদ গুনে দিন বন্ধ করুন",
@@ -1130,6 +1154,9 @@ Object.assign(D.bn, {
   fPurch: "কেনাকাটা",
   moreInstallIos: "ইনস্টল করতে: Safari-র শেয়ার বোতামে ট্যাপ করে \"হোম স্ক্রিনে যোগ করুন\" বাছুন।",
 });
+
+Object.assign(D.en, { txnRef: "Transaction / Ref. no.", txnRefHint: "TrxID, approval code or bank ref.", optionalW: "optional" });
+Object.assign(D.bn, { txnRef: "লেনদেন / রেফারেন্স নম্বর", txnRefHint: "TrxID, অনুমোদন কোড বা ব্যাংক রেফারেন্স", optionalW: "ঐচ্ছিক" });
 
 export type Lang = "en" | "bn";
 export const messages = D;

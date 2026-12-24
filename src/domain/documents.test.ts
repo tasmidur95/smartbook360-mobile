@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ADJUST, CREDIT, addLine, changeLine, docPaidNow, docTotal, isDocValid, newDraft } from "./documents";
 
 const supplier = { id: "s", name: "S", phone: "", due: 0 };
-const cash = { id: "m", name: "Cash", kind: "cash" as const, moneyAccountId: "a" };
+const cash = { id: "m", name: "Cash", kind: "cash" as const, moneyAccountId: "a", requiresReference: false };
 
 describe("document drafts", () => {
   it("builds lines and totals", () => {

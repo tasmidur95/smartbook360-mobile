@@ -25,6 +25,9 @@ export interface Product {
   /** null when the user can't see stock or the item isn't stock-tracked. */
   stock: number | null;
   low: boolean;
+  /** At or below this many the item counts as low (0 = no limit set). */
+  lowAt?: number;
+  taxProfileId?: string | null;
 }
 
 export interface Party {
@@ -45,6 +48,8 @@ export interface PaymentMethod {
   name: string;
   kind: PaymentKind;
   moneyAccountId: string;
+  /** The API refuses a payment with this method unless it has a transaction reference. */
+  requiresReference: boolean;
 }
 
 export interface ExpenseCategory {
@@ -54,7 +59,7 @@ export interface ExpenseCategory {
 
 export type StockState = "in" | "low" | "out";
 
-export type TxType = "sale" | "receipt" | "preturn" | "expense" | "purchase" | "sreturn" | "spay";
+export type TxType = "sale" | "receipt" | "preturn" | "expense" | "purchase" | "sreturn" | "spay" | "refundOut" | "refundIn";
 
 export interface TxLine {
   name: string;
@@ -77,6 +82,8 @@ export interface TxRecord {
   dateOnly?: boolean;
   lines?: TxLine[];
   discount?: number;
+  /** VAT charged on top of the lines (nothing when the prices already include it). */
+  tax?: number;
   paid?: number;
   due?: number;
   phone?: string;
@@ -152,5 +159,6 @@ export interface ReturnSource {
   party: string;
   total: number;
   amountDue: number;
+  /** `unitPrice` is what one piece is worth on the return: after discount, with VAT. */
   lines: { variantId: string; lineId: string; name: string; unitPrice: number; max: number }[];
 }

@@ -1,9 +1,11 @@
 import { bookDocument } from "@/domain/booking";
-import { ADJUST, CREDIT, DOC_MODES, docPaidNow, docTotal, type DocDraft, type DocMode } from "@/domain/documents";
+import { ADJUST, CREDIT, DOC_MODES, docTotal, type DocDraft, type DocMode } from "@/domain/documents";
+import { referenceFor } from "@/domain/payment";
 import type { PaymentMethod, TxRecord } from "@/domain/types";
 import { txFromPurchase } from "@/data/mappers";
 import type { OrderRepository, PurchaseApi, PurchaseBody, ReturnGateway } from "@/data/ports";
 import { addDays, isoOf, todayIso } from "@/core/util/dates";
+import { payOff } from "@/core/util/money";
 
 export type Refresh = "products" | "customers" | "suppliers" | "orders";
 
@@ -32,26 +34,25 @@ export class PurchaseSaver implements DocumentSaver {
   async save(draft: DocDraft, ctx: SaveContext): Promise<SaveOutcome> {
     const method = ctx.methods.find((m) => m.id === draft.method);
     const lines = positive(draft);
-    const paidNow = docPaidNow(draft);
     // Reuse the draft's keys on every attempt, so a retry never records the purchase twice.
     const attempt = { createKey: draft.key, postKey: draft.postKey, draftId: draft.draftId };
     let purchase;
     if (draft.orderId) {
       const bill = attempt.draftId ? await this.api.get(attempt.draftId) : await this.api.billOrder(draft.orderId, draft.key);
       attempt.draftId = bill.id;
-      purchase = bill.status === "posted" ? bill : await this.api.post(bill.id, this.payments(draft, method, paidNow, bill.grandTotal), attempt.postKey);
+      purchase = bill.status === "posted" ? bill : await this.api.post(bill.id, this.payments(draft, method, bill.grandTotal), attempt.postKey);
     } else {
       const body = (): PurchaseBody => ({ supplierId: draft.party!.id, warehouseId: null, date: todayIso(), dueDate: null, supplierInvoiceNumber: null, supplierInvoiceDate: null, pricesIncludeTax: null, landedCost: 0, notes: null, lines: lines.map((l) => ({ variantId: l.variantId, quantity: l.qty, unitPrice: l.price, discount: 0, serials: null, unitId: null })), postNow: false, payments: null });
-      purchase = await bookDocument(this.api, attempt, body, (total) => this.payments(draft, method, paidNow, total));
+      purchase = await bookDocument(this.api, attempt, body, (total) => this.payments(draft, method, total));
     }
-    return { receipt: { ...txFromPurchase(purchase, method?.name ?? "", new Date()), lines: lines.map((l) => ({ name: l.name, qty: l.qty, price: l.price })) }, messageKey: "tPurchase", refresh: ["suppliers", "orders", "products"] };
+    return { receipt: txFromPurchase(purchase, method?.name ?? "", new Date()), messageKey: "tPurchase", refresh: ["suppliers", "orders", "products"] };
   }
 
   /** "Paid in full" means the server's grand total (it adds tax), not the sum of the lines. */
-  private payments(d: DocDraft, method: PaymentMethod | undefined, paidNow: number, grandTotal: number) {
+  private payments(d: DocDraft, method: PaymentMethod | undefined, grandTotal: number) {
     if (!method || d.method === CREDIT) return null;
-    const amount = d.paid === null ? grandTotal : Math.min(paidNow, grandTotal);
-    return amount > 0 ? [{ paymentMethodId: method.id, moneyAccountId: null, amount, reference: null }] : null;
+    const amount = d.paid === null ? grandTotal : payOff(d.paid, grandTotal);
+    return amount > 0 ? [{ paymentMethodId: method.id, moneyAccountId: null, amount, reference: referenceFor(method, d.reference) }] : null;
   }
 }
 
@@ -75,13 +76,14 @@ const REASON_TEXT: Record<string, string> = { rsDefect: "Defective", rsWrong: "W
 export class ReturnSaver implements DocumentSaver {
   constructor(private readonly gateway: ReturnGateway, private readonly isPurchase: boolean) {}
 
-  async save(draft: DocDraft): Promise<SaveOutcome> {
+  async save(draft: DocDraft, ctx: SaveContext): Promise<SaveOutcome> {
     const lines = positive(draft);
     const refundMethodId = draft.method === ADJUST ? null : draft.method;
     const created = await this.gateway.create({
       sourceId: draft.source!.id,
       reason: REASON_TEXT[draft.reason ?? ""] ?? draft.reason ?? "",
       refundMethodId,
+      refundReference: referenceFor(ctx.methods.find((m) => m.id === refundMethodId), draft.reference),
       lines: lines.map((l) => ({ lineId: l.lineId!, quantity: l.qty, restock: this.isPurchase ? true : draft.restock })),
       key: draft.key,
     });

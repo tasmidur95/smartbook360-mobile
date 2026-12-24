@@ -21,8 +21,8 @@ export class PartySettlement implements SettlementGateway {
     private readonly kind: "customer" | "supplier",
   ) {}
 
-  async settle(partyId: string, methodId: string, amount: number, key: string) {
-    const body = { date: todayIso(), paymentMethodId: methodId, moneyAccountId: null, amount, feeAmount: null, reference: null, notes: null, allocations: null, autoAllocate: true, [this.kind === "customer" ? "customerId" : "supplierId"]: partyId };
+  async settle(partyId: string, methodId: string, amount: number, reference: string | null, key: string) {
+    const body = { date: todayIso(), paymentMethodId: methodId, moneyAccountId: null, amount, feeAmount: null, reference, notes: null, allocations: null, autoAllocate: true, [this.kind === "customer" ? "customerId" : "supplierId"]: partyId };
     await this.http.post(this.kind === "customer" ? Endpoints.payments.receive : Endpoints.payments.pay, body, key);
   }
 }

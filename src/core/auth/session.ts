@@ -31,6 +31,24 @@ export interface Me {
 }
 
 /** Permissions the app checks (names as the API defines them). */
-export const Permission = { ReportsView: "reports.view", InventoryView: "inventory.view" } as const;
+export const Permission = {
+  /** Also covers what customers owe and what the shop owes. */
+  ReportsView: "reports.view",
+  MoneyView: "money.view",
+  InventoryView: "inventory.view",
+  InventoryAdjust: "inventory.adjust",
+  SalesCreate: "sales.create",
+  SalesReturn: "sales.return",
+  PurchasesView: "purchases.view",
+  PurchasesCreate: "purchases.create",
+  PurchasesReturn: "purchases.return",
+  PaymentsView: "payments.view",
+  PaymentsReceive: "payments.receive",
+  PaymentsPay: "payments.pay",
+  ExpensesView: "expenses.view",
+  ExpensesCreate: "expenses.create",
+  CustomersManage: "customers.manage",
+  SuppliersManage: "suppliers.manage",
+} as const;
 
 export const hasPermission = (me: Me | null, permission: string): boolean => !!me && (me.isOwner || me.permissions.includes(permission));

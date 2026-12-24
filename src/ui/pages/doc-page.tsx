@@ -3,8 +3,9 @@
 import { addDays, formatDate } from "@/core/util/dates";
 import { errorMessage } from "@/core/http/api-error";
 import { localDigits } from "@/core/util/digits";
-import { formatMoney, monogram, parseAmount } from "@/core/util/money";
-import { ADJUST, CREDIT, DOC_MODES, changeLine, docPaidNow, docTotal, isDocValid, setLinePrice } from "@/domain/documents";
+import { formatMoney, groupDigits, monogram, parseAmount } from "@/core/util/money";
+import { ADJUST, CREDIT, DOC_MODES, changeLine, docPaidNow, docTax, docTotal, isDocValid, setLinePrice } from "@/domain/documents";
+import { referenceMissing } from "@/domain/payment";
 import type { PartyPickerPayload } from "@/state/party-picker";
 import { useDocDraft } from "@/state/doc-draft-provider";
 import { useI18n } from "@/state/i18n-provider";
@@ -16,6 +17,7 @@ import { useMethodLabel } from "../common/format-hooks";
 import { Icon } from "../common/icon";
 import { Page } from "../common/layers";
 import { Chips, Seg, Stepper, Tile } from "../common/primitives";
+import { TxnRefField } from "../common/txn-ref-field";
 import { useBusy } from "../common/use-busy";
 import { useReceipts } from "@/state/use-receipts";
 
@@ -32,9 +34,15 @@ export function DocPage() {
 
   if (!draft) return <Page id="p-doc" title="">{null}</Page>;
   const cfg = DOC_MODES[draft.mode];
-  const total = docTotal(draft);
-  const valid = isDocValid(draft);
-  const payOptions = shop.methods.slice(0, 3).map((m) => [m.id, methodLabel(m.name, m.kind)] as const);
+  const tax = docTax(draft, shop.tax);
+  const total = docTotal(draft, shop.tax);
+  const paidNow = docPaidNow(draft, shop.tax);
+  const method = shop.methods.find((m) => m.id === draft.method);
+  // Money moves now for a refund, or for a purchase with something paid; a purchase order pays nothing.
+  const paysNow = cfg.isReturn || (draft.mode === "purchase" && paidNow > 0);
+  const valid = isDocValid(draft) && !(paysNow && referenceMissing(method, draft.reference));
+  const refField = paysNow && <TxnRefField method={method} value={draft.reference} onChange={(v) => update((d) => ({ ...d, reference: v }))} />;
+  const payOptions = shop.methods.map((m) => [m.id, methodLabel(m.name, m.kind)] as const);
   const supplier = cfg.party === "supplier";
   const canAdd = !cfg.isReturn && !draft.orderId;
   const itemCount = draft.lines.reduce((s, l) => s + l.qty, 0);
@@ -62,7 +70,7 @@ export function DocPage() {
       }
     });
 
-  const balance = total - docPaidNow(draft);
+  const balance = total - paidNow;
   const source = draft.source;
   const adjustOk = source ? source.amountDue > 0 && total <= source.amountDue : false;
   const reasons = draft.mode === "sreturn" ? ["rsDefect", "rsWrong", "rsMind"] : ["rsDamaged", "rsWrong", "rsExcess"];
@@ -118,12 +126,13 @@ export function DocPage() {
                     <span className="t" style={{ display: "block" }}>{l.name}</span>
                     <span className="s" style={{ display: "block" }}>{cfg.isReturn ? t("maxN", { n: l.max ?? 0 }) : ""}</span>
                   </span>
-                  <Stepper value={l.qty} onMinus={() => change(i, -1)} onPlus={() => change(i, 1)} />
+                  {/* An ordered bill is made from the order as it was placed, so its quantities can't be changed here. */}
+                  {draft.orderId ? <b className="amt">× {localDigits(l.qty)}</b> : <Stepper value={l.qty} onMinus={() => change(i, -1)} onPlus={() => change(i, 1)} />}
                 </div>
                 <div className="bot">
                   <label>
                     {t(cfg.isCost ? "unitCost" : "unitPrice")}
-                    <input className="input amt mini" inputMode="numeric" disabled={cfg.isReturn || !!draft.orderId} value={l.price} onChange={(e) => update((d) => setLinePrice(d, i, parseAmount(e.target.value) || 0))} />
+                    <input className="input amt mini" inputMode="numeric" disabled={cfg.isReturn || !!draft.orderId} value={groupDigits(l.price)} placeholder={localDigits(0)} onChange={(e) => update((d) => setLinePrice(d, i, parseAmount(e.target.value) || 0))} />
                   </label>
                   <b className="amt">{formatMoney(l.price * l.qty)}</b>
                 </div>
@@ -137,11 +146,12 @@ export function DocPage() {
         <div className="card pocard">
           <div>
             <div className="sec-lbl">{t("payVia")}</div>
-            <Seg small options={[...payOptions, [CREDIT, t("credit")] as const]} value={draft.method} onChange={(k) => update((d) => ({ ...d, method: k, paid: null }))} />
+            <Seg small options={[...payOptions, [CREDIT, t("credit")] as const]} value={draft.method} onChange={(k) => update((d) => ({ ...d, method: k, paid: null, reference: "" }))} />
           </div>
           {draft.method !== CREDIT && (
             <label className="field"><span>{t("paidNow")}</span><AmountInput big={false} value={draft.paid ?? total} onChange={(n) => update((d) => ({ ...d, paid: n }))} /></label>
           )}
+          {refField}
           <div className="kv" style={{ padding: 0 }}><span>{t("balancePay")}</span><b className="amt" style={{ color: balance > 0 ? "var(--amber)" : "var(--ink)" }}>{formatMoney(balance)}</b></div>
         </div>
       )}
@@ -174,15 +184,22 @@ export function DocPage() {
           )}
           <div>
             <div className="sec-lbl">{t("refundVia")}</div>
-            <Seg small options={[...payOptions, [ADJUST, t(draft.mode === "sreturn" ? "adjustDue" : "adjustPay")] as const]} value={draft.method} onChange={(k) => update((d) => ({ ...d, method: k }))} />
+            <Seg small options={[...payOptions, [ADJUST, t(draft.mode === "sreturn" ? "adjustDue" : "adjustPay")] as const]} value={draft.method} onChange={(k) => update((d) => ({ ...d, method: k, reference: "" }))} />
             <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
               {draft.method === ADJUST && source ? (adjustOk ? `${t("adjHint")} · ${formatMoney(source.amountDue)} → ${formatMoney(source.amountDue - total)}` : <span className="warn-t">{t("adjOver")} ({formatMoney(source.amountDue)})</span>) : ""}
             </div>
           </div>
+          {refField}
         </div>
       )}
 
       <div className="card" style={{ padding: "14px 16px" }}>
+        {tax > 0 && (
+          <>
+            <div className="kv"><span>{t("subtotal")}</span><span className="amt">{formatMoney(total - tax)}</span></div>
+            <div className="kv"><span>{t("vat")}</span><span className="amt">{formatMoney(tax)}</span></div>
+          </>
+        )}
         <div className="kv total" style={{ margin: 0, border: 0, padding: 0 }}><span>{t("total")}</span><span className="amt">{formatMoney(total)}</span></div>
       </div>
     </Page>

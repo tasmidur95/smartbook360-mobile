@@ -13,6 +13,9 @@ export interface StockLevelDto {
   averageCost: number;
   salePrice: number;
   isLow: boolean;
+  minimumStock?: number;
+  reorderLevel?: number;
+  taxProfileId?: string | null;
 }
 
 export interface VariantDto {
@@ -24,6 +27,22 @@ export interface VariantDto {
   brandName: string | null;
   salePrice: number;
   purchasePrice: number;
+}
+
+export interface TaxProfileDto {
+  id: string;
+  rates: { taxCode: string; sequence: number; isCompound: boolean; currentRate: number | null }[];
+}
+
+export interface TaxRateDto {
+  code: string;
+  appliesTo: "output" | "input" | "both";
+  isActive: boolean;
+}
+
+export interface OrganizationDto {
+  pricesIncludeTax: boolean;
+  moneyPrecision: number | null;
 }
 
 export interface PartyDto {
@@ -46,6 +65,7 @@ export interface PaymentMethodDto {
   name: string;
   kind: "cash" | "bank_transfer" | "card" | "mobile_wallet" | "cheque" | "other";
   moneyAccountId: string;
+  requiresReference: boolean;
   isActive: boolean;
   sortOrder: number;
 }
@@ -94,6 +114,7 @@ export interface PurchaseDto {
   grandTotal: number;
   amountSettled: number;
   amountDue: number;
+  discountTotal?: number;
   lines: SaleLineDto[];
 }
 
@@ -127,6 +148,7 @@ export interface PaymentDto {
   id: string;
   number: string | null;
   direction: "in" | "out";
+  partyType?: "customer" | "supplier";
   partyName: string;
   date: string;
   paymentMethodName?: string;

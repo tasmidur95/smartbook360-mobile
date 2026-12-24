@@ -29,13 +29,14 @@ export function ReceiptPage() {
   const shareWhatsApp = () => {
     if (!x) return;
     const shop = me?.tenant.name ?? "SmartBook360";
-    const body = [`${t("waSale")} ${x.ref}`, ...(x.lines ?? []).map((l) => `${l.name} × ${l.qty} = ${formatMoney(l.total ?? l.price * l.qty)}`), `${t("total")}: ${formatMoney(x.amount)}`, t("waThanks", { shop })].join("\n");
+    const body = [`${t("waSale")} ${x.ref}`, ...(x.lines ?? []).map((l) => `${l.name} × ${localDigits(l.qty)} = ${formatMoney(l.total ?? l.price * l.qty)}`), ...(x.discount ? [`${t("discount")}: −${formatMoney(x.discount)}`] : []), ...(x.tax ? [`${t("vat")}: ${formatMoney(x.tax)}`] : []), `${t("total")}: ${formatMoney(x.amount)}`, t("waThanks", { shop })].join("\n");
     const phone = formatBdPhoneForWa(x.phone);
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(body)}`, "_blank", "noopener");
   };
 
   const isSale = x?.type === "sale";
-  const balance = x?.type === "purchase" ? x.amount - (x.paid ?? 0) : 0;
+  const owed = x?.type === "purchase" ? x.amount - (x.paid ?? 0) : 0;
+  const balance = owed >= 0.5 ? owed : 0;
   const amber = !!x && ((isSale && x.method === "Due") || balance > 0);
   const title = x ? (isSale ? (amber ? "dueTitle" : "paidTitle") : (TITLE[x.type] ?? "paidTitle")) : "paidTitle";
   const lines = x ? (x.lines?.length ? x.lines : [{ name: t(txLabelKey(x.type)), qty: 1, price: x.amount }]) : [];
@@ -78,6 +79,7 @@ export function ReceiptPage() {
               </div>
             ))}
             {!!x.discount && <div className="kv"><span>{t("discount")}</span><span className="amt" style={{ color: "var(--brand-ink)" }}>−{formatMoney(x.discount)}</span></div>}
+            {!!x.tax && <div className="kv"><span>{t("vat")}</span><span className="amt">{formatMoney(x.tax)}</span></div>}
             <div className="kv total"><span>{t("total")}</span><span className="amt">{formatMoney(x.amount)}</span></div>
             {x.type === "purchase" && (
               <>

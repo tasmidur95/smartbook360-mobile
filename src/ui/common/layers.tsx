@@ -1,14 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useLayers, type LayerId } from "@/state/layers-provider";
 import { Icon } from "./icon";
 
 /** A full-height page that slides in from the right (cart, report, due book…). */
 export function Page({ id, title, left, right, footer, children, bodyClassName = "page-b stack", dark }: { id: LayerId; title: ReactNode; left?: ReactNode; right?: ReactNode; footer?: ReactNode; children: ReactNode; bodyClassName?: string; dark?: boolean }) {
-  const { isOpen, back } = useLayers();
+  const { isOpen, back, zIndex } = useLayers();
   return (
-    <div className={`page ${isOpen(id) ? "on" : ""}`} id={id} aria-hidden={!isOpen(id)}>
+    <div style={{ zIndex: zIndex(id) }} className={`page ${isOpen(id) ? "on" : ""}`} id={id} aria-hidden={!isOpen(id)}>
       <div className="page-h">
         {left ?? <BackButton onClick={back} />}
         <h1>{title}</h1>
@@ -32,12 +32,15 @@ export const IconButton = ({ icon, onClick, label }: { icon: string; onClick: ()
   </button>
 );
 
-/** A bottom sheet over a dimmed backdrop; tapping the backdrop goes back. */
-export function Sheet({ id, title, subtitle, children }: { id: LayerId; title: ReactNode; subtitle?: ReactNode; children: ReactNode }) {
-  const { isOpen, back } = useLayers();
+/**
+ * A bottom sheet over a dimmed backdrop; tapping the backdrop goes back. It scrolls as a whole, unless it has a `footer`: then the
+ * title, `pinned` and the footer stay in place and only the children scroll.
+ */
+export function Sheet({ id, title, subtitle, pinned, footer, bodyRef, children }: { id: LayerId; title: ReactNode; subtitle?: ReactNode; pinned?: ReactNode; footer?: ReactNode; bodyRef?: Ref<HTMLDivElement>; children: ReactNode }) {
+  const { isOpen, back, zIndex } = useLayers();
   return (
-    <div className={`wrap ${isOpen(id) ? "on" : ""}`} id={id} onClick={(e) => e.target === e.currentTarget && back()} aria-hidden={!isOpen(id)}>
-      <div className="sheet gap">
+    <div style={{ zIndex: zIndex(id) }} className={`wrap ${isOpen(id) ? "on" : ""}`} id={id} onClick={(e) => e.target === e.currentTarget && back()} aria-hidden={!isOpen(id)}>
+      <div className={`sheet ${footer ? "framed" : "gap"}`}>
         <div className="grab" />
         <div className="hd">
           <div>
@@ -46,7 +49,9 @@ export function Sheet({ id, title, subtitle, children }: { id: LayerId; title: R
           </div>
           <IconButton icon="x" onClick={back} label="Close" />
         </div>
-        {children}
+        {pinned}
+        {footer ? <div className="sheet-b" ref={bodyRef}>{children}</div> : children}
+        {footer}
       </div>
     </div>
   );

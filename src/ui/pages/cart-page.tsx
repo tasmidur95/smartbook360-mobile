@@ -2,7 +2,7 @@
 
 import { isWalkIn } from "@/domain/types";
 import { localDigits } from "@/core/util/digits";
-import { formatMoney, monogram, parseAmount } from "@/core/util/money";
+import { formatMoney, groupDigits, monogram, parseAmount } from "@/core/util/money";
 import type { PartyPickerPayload } from "@/state/party-picker";
 import { useCart } from "@/state/cart-provider";
 import { useI18n } from "@/state/i18n-provider";
@@ -16,7 +16,9 @@ export function CartPage() {
   const { t } = useI18n();
   const cart = useCart();
   const layers = useLayers();
-  const { lines, subtotal, discount, total } = cart.totals;
+  const { lines, subtotal, discount, tax, total } = cart.totals;
+  // The API can't book a sale worth nothing, so a discount has to leave something to pay.
+  const nothingToPay = lines.length > 0 && Math.round(total) <= 0;
   const customer = cart.cart.customer;
   const change = (p: (typeof lines)[number]["product"], d: number) => {
     const limit = cart.change(p, d);
@@ -30,7 +32,7 @@ export function CartPage() {
       right={<button className="btn sm ghost" style={{ color: "var(--rose)" }} onClick={cart.clear}>{t("clear")}</button>}
       footer={
         <div className="page-f">
-          <button className="btn primary block" disabled={!lines.length} onClick={() => layers.open("s-checkout")}>
+          <button className="btn primary block" disabled={!lines.length || nothingToPay} onClick={() => layers.open("s-checkout")}>
             {t("charge")} {lines.length ? formatMoney(total) : ""}
           </button>
         </div>
@@ -66,13 +68,15 @@ export function CartPage() {
             <Tile tone="green" style={{ width: 36, height: 36 }}><Icon name="tag" className="sm" /></Tile>
             <span style={{ flex: 1, fontWeight: 500 }}>{t("discount")}</span>
             <span style={{ width: 120 }}>
-              <input className="input amt" style={{ textAlign: "right", border: 0, background: "none", boxShadow: "none", padding: 0, fontWeight: 600 }} inputMode="numeric" placeholder={formatMoney(0)} value={cart.cart.discount || ""} onChange={(e) => cart.setDiscount(parseAmount(e.target.value) || 0)} />
+              <input className="input amt" style={{ textAlign: "right", border: 0, background: "none", boxShadow: "none", padding: 0, fontWeight: 600 }} inputMode="numeric" placeholder={formatMoney(0)} value={groupDigits(cart.cart.discount)} onChange={(e) => cart.setDiscount(parseAmount(e.target.value) || 0)} />
             </span>
           </label>
           <div className="card" style={{ padding: "14px 16px" }}>
             <div className="kv"><span>{t("subtotal")}</span><span className="amt">{formatMoney(subtotal)}</span></div>
             {discount > 0 && <div className="kv"><span>{t("discount")}</span><span className="amt" style={{ color: "var(--brand-ink)" }}>−{formatMoney(discount)}</span></div>}
+            {tax > 0 && <div className="kv"><span>{t("vat")}</span><span className="amt">{formatMoney(tax)}</span></div>}
             <div className="kv total"><span>{t("total")}</span><span className="amt">{formatMoney(total)}</span></div>
+            {nothingToPay && <p className="warn-t" role="alert" style={{ fontSize: 13, marginTop: 8 }}>{t("discountTooBig")}</p>}
           </div>
         </>
       )}

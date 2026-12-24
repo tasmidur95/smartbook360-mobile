@@ -1,7 +1,7 @@
 import { newId } from "@/core/util/id";
 import { Endpoints } from "@/core/config/endpoints";
 import type { HttpClient } from "@/core/http/http-client";
-import { listAll } from "@/core/http/paging";
+import { ifForbidden, listAll } from "@/core/http/paging";
 import type { Party } from "@/domain/types";
 import type { DueItemDto, PartyDto } from "./dto";
 import { dueByParty } from "./mappers";
@@ -23,8 +23,8 @@ export class PartyGateway implements PartyDirectory {
   async list(): Promise<Party[]> {
     const filters = this.kind === "customer" ? ([["isWalkIn", "eq", false], ["status", "eq", "active"]] as const) : ([["status", "eq", "active"]] as const);
     const [records, dues] = await Promise.all([
-      listAll<PartyDto>(this.http, this.path, { filters: [...filters], sortBy: "name" }, 3).catch(() => [] as PartyDto[]),
-      this.http.get<DueItemDto[]>(Endpoints.partyDue(this.kind)).catch(() => [] as DueItemDto[]),
+      listAll<PartyDto>(this.http, this.path, { filters: [...filters], sortBy: "name" }, 3).catch(ifForbidden<PartyDto[]>([])),
+      this.http.get<DueItemDto[]>(Endpoints.partyDue(this.kind)).catch(ifForbidden<DueItemDto[]>([])),
     ]);
     const due = dueByParty(dues);
     const parties: Party[] = records.map((c) => ({ id: c.id, name: c.name, phone: c.phone ?? "", due: due.get(c.id) ?? 0 }));

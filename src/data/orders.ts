@@ -2,7 +2,7 @@ import { todayIso } from "@/core/util/dates";
 import { newId } from "@/core/util/id";
 import { Endpoints } from "@/core/config/endpoints";
 import type { HttpClient } from "@/core/http/http-client";
-import { listAll } from "@/core/http/paging";
+import { ifForbidden, listAll } from "@/core/http/paging";
 import type { PurchaseOrderDto, PurchaseOrderListItemDto } from "./dto";
 import { orderFromListItem } from "./mappers";
 import type { OrderRepository } from "./ports";
@@ -11,7 +11,7 @@ export class ApiOrderRepository implements OrderRepository {
   constructor(private readonly http: HttpClient) {}
 
   async list() {
-    const all = await listAll<PurchaseOrderListItemDto>(this.http, Endpoints.purchaseOrders.base, { filters: [["stage", "eq", "order"]], sortBy: "date", sortDirection: "desc" }, 1).catch(() => []);
+    const all = await listAll<PurchaseOrderListItemDto>(this.http, Endpoints.purchaseOrders.base, { filters: [["stage", "eq", "order"]], sortBy: "date", sortDirection: "desc" }, 1).catch(ifForbidden<PurchaseOrderListItemDto[]>([]));
     return all.map(orderFromListItem);
   }
 

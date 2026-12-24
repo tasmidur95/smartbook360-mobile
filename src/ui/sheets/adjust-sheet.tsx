@@ -5,6 +5,7 @@ import { errorMessage } from "@/core/http/api-error";
 import { localDigits } from "@/core/util/digits";
 import { newId } from "@/core/util/id";
 import { formatMoney } from "@/core/util/money";
+import { withStock } from "@/domain/stock";
 import { stockAfter, type AdjustReason } from "@/services/stock-service";
 import { useI18n } from "@/state/i18n-provider";
 import { useLayers } from "@/state/layers-provider";
@@ -22,7 +23,7 @@ const REASONS: Record<Direction, AdjustReason[]> = { in: ["rNew", "rReturn"], ou
 export function AdjustSheet() {
   const { t } = useI18n();
   const { stock } = useServices();
-  const { findProduct, patchProduct } = useShop();
+  const { findProduct, patchProduct, refresh } = useShop();
   const layers = useLayers();
   const { busy, run } = useBusy();
   const payload = layers.payload<{ productId: string; mode?: Direction }>("s-adjust");
@@ -51,13 +52,16 @@ export function AdjustSheet() {
   const current = product.stock ?? 0;
   const after = stockAfter(current, qty, direction);
 
-  const needsCost = direction === "in" && current <= 0 && !cost;
+  const seesStock = product.stock !== null;
+  const needsCost = direction === "in" && seesStock && current <= 0 && !cost;
   const save = () =>
     run(async () => {
-      if (needsCost) return layers.toast(t("unitCost"));
+      if (needsCost) return layers.toast(t("needCost"));
       try {
         const left = await stock.adjust(product, qty, reason, key.current, cost);
-        patchProduct(product.id, { stock: left, low: left > 0 && left <= 3 });
+        if (left !== null) patchProduct(product.id, withStock(product, left));
+        // The average cost may have changed too.
+        void refresh(["products"]);
         layers.unwind(1, () => layers.toast(`${t("tStock")} · ${product.name}`));
       } catch (e) {
         layers.toast(errorMessage(e));
@@ -81,10 +85,10 @@ export function AdjustSheet() {
       {direction === "in" && (
         <label className="field"><span>{t("unitCost")}</span><AmountInput value={cost} onChange={setCost} /></label>
       )}
-      <div className="card" style={{ padding: 14, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      {seesStock && <div className="card" style={{ padding: 14, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span className="muted">{t("current")}: {localDigits(current)} {t("pcs")}</span>
         <span className="row"><Icon name="right" className="sm faint" /><b className="amt" style={{ fontSize: 18 }}>{localDigits(after)} {t("pcs")}</b></span>
-      </div>
+      </div>}
       <button className={`btn primary block ${busy ? "busy" : ""}`} onClick={save}>{t("saveStock")}</button>
     </Sheet>
   );

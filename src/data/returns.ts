@@ -45,7 +45,7 @@ class ReturnApi implements ReturnGateway {
       total: doc.grandTotal,
       amountDue: doc.amountDue,
       lines: doc.lines
-        .map((l) => ({ variantId: l.variantId, lineId: l.id, name: l.description, unitPrice: l.unitPrice, max: Math.max(0, l.quantity - (l.returnedQuantity ?? 0)) }))
+        .map((l) => ({ variantId: l.variantId, lineId: l.id, name: l.description, unitPrice: l.quantity > 0 ? l.totalAmount / l.quantity : l.unitPrice, max: Math.max(0, l.quantity - (l.returnedQuantity ?? 0)) }))
         .filter((l) => l.max > 0),
     };
   }
@@ -59,7 +59,7 @@ class ReturnApi implements ReturnGateway {
       lines: i.lines.map((l) => ({ documentLineId: l.lineId, quantity: l.quantity, serialIds: null, restock: l.restock, damaged: false })),
       refundPaymentMethodId: i.refundMethodId,
       refundMoneyAccountId: null,
-      refundReference: null,
+      refundReference: i.refundReference,
       warehouseId: null,
     };
     const created = await this.http.post<Created>(this.isSale ? Endpoints.saleReturns : Endpoints.purchaseReturns, body, i.key);

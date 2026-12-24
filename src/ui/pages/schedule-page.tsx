@@ -1,13 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { isoOf, parseDay, todayIso } from "@/core/util/dates";
+import { Permission } from "@/core/auth/session";
+import { errorMessage } from "@/core/http/api-error";
+import { isoOf, parseDay, todayIso, formatDate } from "@/core/util/dates";
 import { localDigits } from "@/core/util/digits";
 import { formatMoney, sum } from "@/core/util/money";
 import type { DueDoc } from "@/domain/types";
 import { useI18n } from "@/state/i18n-provider";
 import { useLayers } from "@/state/layers-provider";
 import { useServices } from "@/state/services-context";
+import { useSession } from "@/state/session-provider";
 import { useShop } from "@/state/shop-provider";
 import { Icon } from "../common/icon";
 import { IconButton, Page } from "../common/layers";
@@ -24,13 +27,15 @@ export function SchedulePage() {
   const { dueSchedule } = useServices();
   const { customers, suppliers } = useShop();
   const layers = useLayers();
+  const { toast } = layers;
+  const { can } = useSession();
   const open = layers.isOpen("p-sched");
   const [docs, setDocs] = useState<DueDoc[]>([]);
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [selected, setSelected] = useState(todayIso);
   const [filter, setFilter] = useState<Filter>("all");
 
-  const load = useCallback(() => void dueSchedule.list().then(setDocs).catch(() => setDocs([])), [dueSchedule]);
+  const load = useCallback(() => void dueSchedule.list().then(setDocs).catch((e) => toast(errorMessage(e))), [dueSchedule, toast]);
   // Reload on open, and whenever a payment changes the party totals.
   useEffect(() => {
     if (open) load();
@@ -66,11 +71,11 @@ export function SchedulePage() {
       <span className="grow">
         <span className="t" style={{ display: "block" }}>{d.partyName}</span>
         <span className="s" style={{ display: "block" }}>
-          {d.number || t("billNo")} · {d.dueDate < today ? <span className="warn-t">{t("daysLate", { n: d.daysOverdue })}</span> : d.dueDate === today ? t("dueToday") : localDigits(d.dueDate)}
+          {d.number || t("billNo")} · {d.dueDate < today ? <span className="warn-t">{t("daysLate", { n: d.daysOverdue })}</span> : d.dueDate === today ? t("dueToday") : formatDate(parseDay(d.dueDate))}
         </span>
       </span>
       <b className="amt">{formatMoney(d.open)}</b>
-      <button className="btn sm dark" onClick={() => layers.open("s-collect", { kind: d.kind, partyId: d.partyId })}>{t(d.kind === "customer" ? "collect" : "pay")}</button>
+      {can(d.kind === "customer" ? Permission.PaymentsReceive : Permission.PaymentsPay) && <button className="btn sm dark" onClick={() => layers.open("s-collect", { kind: d.kind, partyId: d.partyId })}>{t(d.kind === "customer" ? "collect" : "pay")}</button>}
     </div>
   );
 

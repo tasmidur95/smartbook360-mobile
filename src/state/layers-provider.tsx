@@ -15,6 +15,8 @@ interface Entry {
 interface Layers {
   stack: readonly Entry[];
   isOpen: (id: LayerId) => boolean;
+  /** Stacking order: what was opened last is on top, whatever the order in the page. Kept while the layer slides out. */
+  zIndex: (id: LayerId) => number;
   /** The payload the layer was last opened with (kept while it slides out). */
   payload: <T>(id: LayerId) => T | undefined;
   open: (id: LayerId, payload?: unknown) => void;
@@ -26,6 +28,9 @@ interface Layers {
   toastVisible: boolean;
 }
 
+/** Above the views and the navigation, below the toast and the sign-in screens. */
+const BASE_Z = 20;
+
 const LayersContext = createContext<Layers | null>(null);
 
 /**
@@ -36,6 +41,7 @@ export function LayersProvider({ children }: { children: ReactNode }) {
   const [stack, setStack] = useState<Entry[]>([]);
   const stackRef = useRef<Entry[]>([]);
   const payloads = useRef(new Map<LayerId, unknown>());
+  const depths = useRef(new Map<LayerId, number>());
   const pending = useRef<{ then?: () => void } | null>(null);
   const [toastMessage, setToastMessage] = useState("");
   const [toastVisible, setToastVisible] = useState(false);
@@ -83,6 +89,7 @@ export function LayersProvider({ children }: { children: ReactNode }) {
   const open = useCallback(
     (id: LayerId, payload?: unknown) => {
       payloads.current.set(id, payload);
+      depths.current.set(id, stackRef.current.length);
       // Keep the router's own history state: without it Next.js treats Back as a foreign page and reloads.
       history.pushState({ ...history.state, l: id }, "");
       commit([...stackRef.current, { id, payload }]);
@@ -115,7 +122,7 @@ export function LayersProvider({ children }: { children: ReactNode }) {
   toastRef.current = toast;
 
   const value = useMemo<Layers>(
-    () => ({ stack, isOpen: (id) => stack.some((e) => e.id === id), payload: <T,>(id: LayerId) => payloads.current.get(id) as T | undefined, open, back, unwind, toast, toastMessage, toastVisible }),
+    () => ({ stack, isOpen: (id) => stack.some((e) => e.id === id), zIndex: (id) => BASE_Z + (depths.current.get(id) ?? 0), payload: <T,>(id: LayerId) => payloads.current.get(id) as T | undefined, open, back, unwind, toast, toastMessage, toastVisible }),
     [stack, open, back, unwind, toast, toastMessage, toastVisible],
   );
   return <LayersContext.Provider value={value}>{children}</LayersContext.Provider>;

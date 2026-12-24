@@ -6,12 +6,18 @@ export function formatMoney(n: number): string {
   return localDigits((v < 0 ? "−" : "") + "৳" + Math.abs(v).toLocaleString("en-IN"));
 }
 
-/** Digits only, as a whole number: what a money field holds. Bangla digits (১২৩) count the same as 123. */
+/** A whole number: what a money field holds. Bangla digits (১২৩) count the same as 123, and paisa are dropped (333.33 → 333, never 33333). */
 export function parseAmount(value: string | number): number {
-  return parseInt(toEnglishDigits(value).replace(/[^\d]/g, ""), 10) || 0;
+  return parseInt(toEnglishDigits(value).split(".")[0].replace(/[^\d]/g, ""), 10) || 0;
 }
 
-export const groupDigits = (n: number): string => (n ? localDigits(n.toLocaleString("en-IN")) : "");
+export const groupDigits = (n: number): string => (n ? localDigits(n.toLocaleString("en-IN", { maximumFractionDigits: 2 })) : "");
+
+/** The screens show whole taka, so two amounts that read the same count as the same. */
+export const sameTaka = (a: number, b: number): boolean => Math.round(a) === Math.round(b);
+
+/** What a typed amount pays of `owed`: never more, and all of it when the two read the same on screen (no paisa are left over). */
+export const payOff = (typed: number, owed: number): number => (typed >= owed || sameTaka(typed, owed) ? owed : typed);
 
 export function compactMoney(v: number): string {
   if (v >= 100000) return localDigits((v / 100000).toFixed(v % 100000 ? 1 : 0)) + "L";

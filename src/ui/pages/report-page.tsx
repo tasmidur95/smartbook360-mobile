@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Permission } from "@/core/auth/session";
+import { errorMessage } from "@/core/http/api-error";
 import { localDigits } from "@/core/util/digits";
 import { formatMoney } from "@/core/util/money";
 import { filterRows, type ReportFilter } from "@/domain/report";
@@ -36,20 +37,23 @@ export function ReportPage() {
   const initial = layers.payload<ReportFilter>("p-report");
   const [report, setReport] = useState<DayReport | null>(null);
   const [filter, setFilter] = useState<ReportFilter>("all");
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!open) return;
     setReport(null);
+    setError("");
     setFilter(initial && initial in Object.fromEntries(FILTERS) ? initial : "all");
     let live = true;
     reports
       .today()
       .then((r) => live && setReport(r))
-      .catch(() => live && setReport({ rows: [], collectedByMethod: {}, grossSales: 0, salesReturns: 0, purchases: 0, purchaseReturns: 0, expenses: 0, collections: 0, supplierPayments: 0 }));
+      .catch((e) => live && setError(errorMessage(e)));
     return () => {
       live = false;
     };
-  }, [open, initial, reports]);
+  }, [open, initial, reports, attempt]);
 
   const methods = report ? Object.keys(report.collectedByMethod) : [];
   const methodTotal = report ? methods.reduce((s, k) => s + report.collectedByMethod[k], 0) || 1 : 1;
@@ -57,7 +61,12 @@ export function ReportPage() {
 
   return (
     <Page id="p-report" title={t("report")}>
-      {!report ? (
+      {error ? (
+        <div className="card">
+          <Empty icon="wifi" tone="amber" title={error} />
+          <div style={{ padding: "0 16px 16px" }}><button className="btn ghost block" onClick={() => setAttempt((n) => n + 1)}>{t("tryAgain")}</button></div>
+        </div>
+      ) : !report ? (
         <Skeleton />
       ) : (
         <>
@@ -80,11 +89,11 @@ export function ReportPage() {
             <div className="sec-lbl">{t("opsSummary")}</div>
             <Row label={t("salesGross")} value={formatMoney(report.grossSales)} />
             <Row label={t("salesRetL")} value={"−" + formatMoney(report.salesReturns)} color="var(--rose)" />
-            <Row label={t("purchasesL")} value={formatMoney(report.purchases)} />
-            <Row label={t("purchRetL")} value={formatMoney(report.purchaseReturns)} />
-            <Row label={t("expensesL")} value={"−" + formatMoney(report.expenses)} color="var(--rose)" />
-            <Row label={t("collectedL")} value={formatMoney(report.collections)} />
-            <Row label={t("suppPaid")} value={formatMoney(report.supplierPayments)} />
+            {can(Permission.PurchasesView) && <Row label={t("purchasesL")} value={formatMoney(report.purchases)} />}
+            {can(Permission.PurchasesView) && <Row label={t("purchRetL")} value={formatMoney(report.purchaseReturns)} />}
+            {can(Permission.ExpensesView) && <Row label={t("expensesL")} value={"−" + formatMoney(report.expenses)} color="var(--rose)" />}
+            {can(Permission.PaymentsView) && <Row label={t("collectedL")} value={formatMoney(report.collections)} />}
+            {can(Permission.PaymentsView) && <Row label={t("suppPaid")} value={formatMoney(report.supplierPayments)} />}
           </div>
           {can(Permission.ReportsView) && dashboard && (
             <div className="card" style={{ padding: "14px 16px" }}>

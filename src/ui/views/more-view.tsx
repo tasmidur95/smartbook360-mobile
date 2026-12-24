@@ -1,5 +1,6 @@
 "use client";
 
+import { Permission } from "@/core/auth/session";
 import { localDigits } from "@/core/util/digits";
 import { formatTime } from "@/core/util/dates";
 import { formatMoney, sum } from "@/core/util/money";
@@ -7,6 +8,7 @@ import { isOpenOrder } from "@/domain/types";
 import { useDocActions } from "@/state/use-doc-actions";
 import { useI18n } from "@/state/i18n-provider";
 import { useLayers } from "@/state/layers-provider";
+import { useNav } from "@/state/nav-provider";
 import { openInstallPopup, runInstall, useInstallState, useIsInstalled } from "@/state/pwa-install";
 import { useRegister } from "@/state/register-provider";
 import { useSession } from "@/state/session-provider";
@@ -22,6 +24,7 @@ interface Row {
   title: string;
   sub?: string;
   badge?: string;
+  show?: boolean;
   onClick: () => void;
 }
 
@@ -42,11 +45,12 @@ const RowButton = ({ row }: { row: Row }) => (
 export function MoreView() {
   const { t, lang, setLang } = useI18n();
   const { mode: themeMode, setMode: setThemeMode, palette, setPalette } = useTheme();
-  const { me, logout } = useSession();
+  const { me, logout, can } = useSession();
   const register = useRegister();
   const shop = useShop();
   const layers = useLayers();
-  const { openDoc } = useDocActions();
+  const { openDoc, canDoc } = useDocActions();
+  const { go } = useNav();
   const install = useInstallState();
   const installed = useIsInstalled();
   const d = shop.dashboard;
@@ -57,18 +61,19 @@ export function MoreView() {
   const dueSupCount = shop.suppliers.filter((c) => c.due > 0).length;
   const openOrders = shop.orders.filter(isOpenOrder).length;
 
-  const duesRows: Row[] = [
+  const canReports = can(Permission.ReportsView);
+  const duesRows: Row[] = !canReports ? [] : [
     { tone: "green", icon: "book", title: t("dueBook"), sub: `${localDigits(dueCustCount)} ${t("dueFrom")}`, badge: formatMoney(due), onClick: () => layers.open("p-dues") },
     { tone: "amber", icon: "users", title: t("suppliersT"), sub: `${localDigits(dueSupCount)} ${t("toPay")}`, badge: formatMoney(pay), onClick: () => layers.open("p-sup") },
     { tone: "blue", icon: "clock", title: t("schedT"), sub: t("schedHint"), onClick: () => layers.open("p-sched") },
   ];
 
   const tradeRows: Row[] = [
-    { tone: "blue", icon: "bag", title: t("newPurchase"), sub: t("hBuySub"), onClick: () => openDoc("purchase") },
-    { tone: "", icon: "clip", title: t("poT"), sub: `${localDigits(openOrders)} ${t("poPending")}`, onClick: () => layers.open("p-po") },
-    { tone: "rose", icon: "undo", title: t("newSRet"), sub: t("retSalesSub"), onClick: () => openDoc("sreturn") },
-    { tone: "amber", icon: "truck", title: t("newPRet"), sub: t("retPurchSub"), onClick: () => openDoc("preturn") },
-  ];
+    { tone: "blue" as const, icon: "bag", title: t("newPurchase"), sub: t("hBuySub"), onClick: () => openDoc("purchase"), show: canDoc("purchase") },
+    { tone: "" as const, icon: "clip", title: t("poT"), sub: `${localDigits(openOrders)} ${t("poPending")}`, onClick: () => layers.open("p-po"), show: can(Permission.PurchasesView) },
+    { tone: "rose" as const, icon: "undo", title: t("newSRet"), sub: t("retSalesSub"), onClick: () => openDoc("sreturn"), show: canDoc("sreturn") },
+    { tone: "amber" as const, icon: "truck", title: t("newPRet"), sub: t("retPurchSub"), onClick: () => openDoc("preturn"), show: canDoc("preturn") },
+  ].filter((row) => row.show);
 
   const reportRows: Row[] = [
     { tone: "green", icon: "chart", title: t("report"), sub: t("reportHint"), onClick: () => layers.open("p-report") },
@@ -99,19 +104,23 @@ export function MoreView() {
           </Pill>
         </div>
 
-        <section>
-          <SectionHead title={t("secDues")} />
-          <div className="card list">
-            {duesRows.map((row) => <RowButton key={row.title} row={row} />)}
-          </div>
-        </section>
+        {duesRows.length > 0 && (
+          <section>
+            <SectionHead title={t("secDues")} />
+            <div className="card list">
+              {duesRows.map((row) => <RowButton key={row.title} row={row} />)}
+            </div>
+          </section>
+        )}
 
-        <section>
-          <SectionHead title={t("secTrade")} />
-          <div className="card list">
-            {tradeRows.map((row) => <RowButton key={row.title} row={row} />)}
-          </div>
-        </section>
+        {tradeRows.length > 0 && (
+          <section>
+            <SectionHead title={t("secTrade")} />
+            <div className="card list">
+              {tradeRows.map((row) => <RowButton key={row.title} row={row} />)}
+            </div>
+          </section>
+        )}
 
         <section>
           <SectionHead title={t("secReports")} />
@@ -187,9 +196,9 @@ export function MoreView() {
                 }}
               />
             )}
-            <RowButton row={{ tone: "", icon: "trend", title: t("syncNow"), sub: shop.syncedAt ? t("syncedAt", { t: formatTime(shop.syncedAt) }) : "", onClick: () => void shop.loadAll().then(() => layers.toast(t("tSyncOk"))) }} />
+            <RowButton row={{ tone: "", icon: "trend", title: t("syncNow"), sub: shop.syncedAt ? t("syncedAt", { t: formatTime(shop.syncedAt) }) : "", onClick: () => void shop.loadAll().then((online) => layers.toast(t(online ? "tSyncOk" : "netErr"))) }} />
             <RowButton row={{ tone: "", icon: "help", title: t("help"), onClick: () => layers.toast(t("helpMsg")) }} />
-            <RowButton row={{ tone: "rose", icon: "lock", title: t("logout"), onClick: () => void logout() }} />
+            <RowButton row={{ tone: "rose", icon: "lock", title: t("logout"), onClick: () => void logout().then(() => go("home")) }} />
           </div>
         </section>
         <p className="faint" style={{ textAlign: "center", fontSize: 12 }}>SmartBook360 · v2.0</p>

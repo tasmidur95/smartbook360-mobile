@@ -30,6 +30,9 @@ export function ClosePage() {
   const layers = useLayers();
   const { go } = useNav();
   const open = layers.isOpen("p-close");
+  // Without the cash book nobody can say what should be in the drawer, so the count is kept without judging it.
+  const seesCash = can(Permission.MoneyView);
+  const canReports = can(Permission.ReportsView);
   const [step, setStep] = useState(0);
   const [counted, setCounted] = useState(0);
 
@@ -37,14 +40,14 @@ export function ClosePage() {
     if (!open) return;
     setStep(0);
     setCounted(0);
-    if (can(Permission.ReportsView)) reports.cashToday().then(shop.setCash).catch(() => undefined);
+    if (seesCash) reports.cashToday().then(shop.setCash).catch(() => undefined);
     // Refresh the cash book each time the page opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const d = shop.dashboard;
   const expected = expectedDrawer(register.opening, shop.cash);
-  const diff = counted - expected;
+  const diff = seesCash ? Math.round(counted) - Math.round(expected) : 0;
   const outcome = closeOutcome(counted, expected);
   const steps = [t("stReview"), t("stCount"), t("stFinish")];
 
@@ -65,7 +68,7 @@ export function ClosePage() {
       footer={
         <div className="page-f" style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: 8 }}>
           <button className="btn ghost" style={{ visibility: step === 0 ? "hidden" : "visible" }} onClick={() => setStep(step - 1)}>{t("back")}</button>
-          <button className={`btn block ${step === 2 ? "dark" : "primary"}`} disabled={step === 1 && counted <= 0} onClick={next}>{step === 2 ? t("closeReg") : t("next")}</button>
+          <button className={`btn block ${step === 2 ? "dark" : "primary"}`} onClick={next}>{step === 2 ? t("closeReg") : t("next")}</button>
         </div>
       }
     >
@@ -76,13 +79,18 @@ export function ClosePage() {
         <>
           <div className="card" style={{ padding: "14px 16px" }}>
             <Line label={t("opening")} value={formatMoney(register.opening)} />
-            <Line label={t("cashIn")} value={"+" + formatMoney(shop.cash.in)} color="var(--brand-ink)" />
-            <Line label={t("cashOutL2")} value={"−" + formatMoney(shop.cash.out)} color="var(--rose)" />
-            <div className="kv total"><span>{t("expected")}</span><span className="amt">{formatMoney(expected)}</span></div>
+            {seesCash && (
+              <>
+                <Line label={t("cashIn")} value={"+" + formatMoney(shop.cash.in)} color="var(--brand-ink)" />
+                <Line label={t("cashOutL2")} value={"−" + formatMoney(shop.cash.out)} color="var(--rose)" />
+                <div className="kv total"><span>{t("expected")}</span><span className="amt">{formatMoney(expected)}</span></div>
+              </>
+            )}
           </div>
+          {!seesCash && <p className="muted" style={{ fontSize: 13, marginTop: 12 }}>{t("noCashBook")}</p>}
           <p className="muted" style={{ fontSize: 13, marginTop: 12, display: "flex", gap: 8 }}>
             <Icon name="phone" className="sm" />
-            <span>{t("digitalNote")} ({formatMoney((d?.bankBalance ?? 0) + (d?.walletBalance ?? 0))})</span>
+            <span>{t("digitalNote")}{canReports ? ` (${formatMoney((d?.bankBalance ?? 0) + (d?.walletBalance ?? 0))})` : ""}</span>
           </p>
         </>
       )}
@@ -90,27 +98,35 @@ export function ClosePage() {
         <>
           <p className="muted" style={{ marginBottom: 14 }}>{t("countHint")}</p>
           <label className="field"><span>{t("counted")}</span><AmountInput value={counted} onChange={setCounted} /></label>
-          <div className="chips" style={{ marginTop: 10 }}>
-            <button className="chip" onClick={() => setCounted(Math.round(expected))}>{t("matches")} · {formatMoney(expected)}</button>
-          </div>
+          {seesCash && (
+            <div className="chips" style={{ marginTop: 10 }}>
+              <button className="chip" onClick={() => setCounted(Math.round(expected))}>{t("matches")} · {formatMoney(expected)}</button>
+            </div>
+          )}
         </>
       )}
       {step === 2 && (
         <>
-          <div className={`diffbox ${outcome === "balanced" ? "ok" : outcome === "short" ? "bad" : "warn"}`}>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>{t(outcome === "balanced" ? "balanced" : outcome)}</div>
-            <b className="amt">{formatMoney(Math.abs(diff))}</b>
-          </div>
+          {seesCash && (
+            <div className={`diffbox ${outcome === "balanced" ? "ok" : outcome === "short" ? "bad" : "warn"}`}>
+              <div style={{ fontSize: 13, fontWeight: 600 }}>{t(outcome === "balanced" ? "balanced" : outcome)}</div>
+              <b className="amt">{formatMoney(Math.abs(diff))}</b>
+            </div>
+          )}
           <div className="card" style={{ padding: "14px 16px", marginTop: 16 }}>
-            <Line label={t("expected")} value={formatMoney(expected)} />
+            {seesCash && <Line label={t("expected")} value={formatMoney(expected)} />}
             <Line label={t("counted")} value={formatMoney(counted)} />
           </div>
           <div className="card" style={{ padding: "14px 16px", marginTop: 12 }}>
             <div style={{ fontWeight: 600, marginBottom: 6 }}>{t("summary")}</div>
             <Line label={t("todaySales")} value={formatMoney(d?.todaySales ?? shop.week.today)} />
-            <Line label={t("netProfitM")} value={formatMoney(d?.monthNetProfit ?? 0)} />
-            <Line label={t("custDue")} value={formatMoney(d?.customerDue ?? sum(shop.customers, (c) => c.due))} />
-            <Line label={t("payableL")} value={formatMoney(d?.supplierDue ?? sum(shop.suppliers, (c) => c.due))} />
+            {canReports && (
+              <>
+                <Line label={t("netProfitM")} value={formatMoney(d?.monthNetProfit ?? 0)} />
+                <Line label={t("custDue")} value={formatMoney(d?.customerDue ?? sum(shop.customers, (c) => c.due))} />
+                <Line label={t("payableL")} value={formatMoney(d?.supplierDue ?? sum(shop.suppliers, (c) => c.due))} />
+              </>
+            )}
           </div>
         </>
       )}

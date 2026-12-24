@@ -1,4 +1,5 @@
 import { Endpoints } from "../config/endpoints";
+import { isApiError } from "../http/api-error";
 import type { HttpClient } from "../http/http-client";
 import type { InMemoryAccessTokenStore } from "./access-token-store";
 import type { AuthSession, LoginResponse, Me } from "./session";
@@ -7,6 +8,7 @@ import type { AuthSession, LoginResponse, Me } from "./session";
 export class AuthService {
   private inflight: Promise<AuthSession | null> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private failure: unknown = null;
 
   constructor(
     private readonly http: HttpClient,
@@ -25,14 +27,30 @@ export class AuthService {
     this.inflight ??= this.http
       .post<AuthSession>(Endpoints.auth.refresh, {})
       .then((s) => {
+        this.failure = null;
         this.begin(s);
         return s;
       })
-      .catch(() => null)
+      .catch((e) => {
+        this.failure = e;
+        return null;
+      })
       .finally(() => {
         this.inflight = null;
       });
     return this.inflight;
+  };
+
+  /** The last renewal failed because the server couldn't be reached: the session may well still be good. */
+  get unreachable(): boolean {
+    return isApiError(this.failure) && this.failure.network;
+  }
+
+  /** For the http client: false when the session is over; throws when that can't be known because there is no connection. */
+  renew = async (): Promise<boolean> => {
+    if (await this.refresh()) return true;
+    if (this.unreachable) throw this.failure;
+    return false;
   };
 
   me(): Promise<Me> {

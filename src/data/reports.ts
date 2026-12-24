@@ -2,12 +2,15 @@ import { isoOf, parseDay, todayIso } from "@/core/util/dates";
 import { sum } from "@/core/util/money";
 import { Endpoints } from "@/core/config/endpoints";
 import type { HttpClient } from "@/core/http/http-client";
-import { listAll, listPage } from "@/core/http/paging";
+import { ifForbidden, listAll, listPage } from "@/core/http/paging";
 import type { Filter } from "@/core/http/query";
 import type { CashToday, DayReport, TxRecord } from "@/domain/types";
 import type { DashboardDto, ExpenseDto, MoneyBookDto, MoneySummaryDto, PaymentDto, PurchaseListItemDto, ReturnListItemDto, SaleListItemDto } from "./dto";
 import { dashboardFromDto, expenseAmount, txFromExpense, txFromPayment, txFromPurchaseListItem, txFromSaleListItem } from "./mappers";
 import type { ReportRepository } from "./ports";
+
+/** Up to 2,000 records: a day or week that is cut off would show too little without saying so. */
+const MAX_PAGES = 20;
 
 const dateOnly = (r: Omit<TxRecord, "dateOnly" | "ts"> & { date: string }): TxRecord => {
   const { date, ...rest } = r;
@@ -24,7 +27,7 @@ export class ApiReportRepository implements ReportRepository {
   async week() {
     const start = new Date();
     start.setDate(start.getDate() - 6);
-    const rows = await listAll<SaleListItemDto>(this.http, Endpoints.sales.base, { filters: [["date", "gte", isoOf(start)], ["status", "eq", "posted"]], sortBy: "date", sortDirection: "desc" });
+    const rows = await listAll<SaleListItemDto>(this.http, Endpoints.sales.base, { filters: [["date", "gte", isoOf(start)], ["status", "eq", "posted"]], sortBy: "date", sortDirection: "desc" }, MAX_PAGES);
     const byDay = new Map<string, number>();
     for (const r of rows) byDay.set(r.date.slice(0, 10), (byDay.get(r.date.slice(0, 10)) ?? 0) + r.grandTotal);
     const previous: number[] = [];
@@ -41,13 +44,13 @@ export class ApiReportRepository implements ReportRepository {
   async cashToday(): Promise<CashToday> {
     const summary = await this.http.get<MoneySummaryDto>(Endpoints.moneySummary);
     const d = todayIso();
-    const books = await Promise.all(summary.accounts.filter((a) => a.kind === "cash").map((a) => this.http.get<MoneyBookDto>(`${Endpoints.moneyBook(a.moneyAccountId)}?from=${d}&to=${d}`).catch(() => null)));
-    return books.reduce<CashToday>((acc, b) => (b ? { in: acc.in + b.totalIn, out: acc.out + b.totalOut } : acc), { in: 0, out: 0 });
+    const books = await Promise.all(summary.accounts.filter((a) => a.kind === "cash").map((a) => this.http.get<MoneyBookDto>(`${Endpoints.moneyBook(a.moneyAccountId)}?from=${d}&to=${d}`)));
+    return books.reduce<CashToday>((acc, b) => ({ in: acc.in + b.totalIn, out: acc.out + b.totalOut }), { in: 0, out: 0 });
   }
 
   /** The newest of each kind of record, interleaved (the lists carry dates, not times, so each kind is read newest-first by creation). */
   async live(): Promise<TxRecord[]> {
-    const newest = <T,>(path: string, extra: Filter[] = []) => listPage<T>(this.http, path, { pageSize: 4, filters: extra, sortBy: "createdAt", sortDirection: "desc" }).catch(() => [] as T[]);
+    const newest = <T,>(path: string, extra: Filter[] = []) => listPage<T>(this.http, path, { pageSize: 4, filters: extra, sortBy: "createdAt", sortDirection: "desc" }).catch(ifForbidden<T[]>([]));
     const posted: Filter = ["status", "eq", "posted"];
     const [sales, payments, expenses, purchases] = await Promise.all([
       newest<SaleListItemDto>(Endpoints.sales.base, [posted]),
@@ -63,7 +66,7 @@ export class ApiReportRepository implements ReportRepository {
 
   async today(): Promise<DayReport> {
     const today: Filter = ["date", "eq", todayIso()];
-    const list = <T,>(path: string, extra: Filter[] = []) => listAll<T>(this.http, path, { filters: [today, ...extra], sortBy: "date", sortDirection: "desc" }, 2).catch(() => [] as T[]);
+    const list = <T,>(path: string, extra: Filter[] = []) => listAll<T>(this.http, path, { filters: [today, ...extra], sortBy: "date", sortDirection: "desc" }, MAX_PAGES).catch(ifForbidden<T[]>([]));
     const posted: Filter = ["status", "eq", "posted"];
     const [sales, purchases, expenses, payments, saleReturns, purchaseReturns] = await Promise.all([
       list<SaleListItemDto>(Endpoints.sales.base, [posted]),

@@ -16,6 +16,8 @@ export function productFromLevel(l: StockLevelDto): Product {
     cost: l.averageCost || 0,
     stock: l.available ?? l.onHand,
     low: !!l.isLow,
+    lowAt: Math.max(l.reorderLevel ?? 0, l.minimumStock ?? 0),
+    taxProfileId: l.taxProfileId ?? null,
   };
 }
 
@@ -34,7 +36,7 @@ export function productFromVariant(v: VariantDto): Product {
   };
 }
 
-export const methodFromDto = (m: PaymentMethodDto): PaymentMethod => ({ id: m.id, name: m.name, kind: m.kind, moneyAccountId: m.moneyAccountId });
+export const methodFromDto = (m: PaymentMethodDto): PaymentMethod => ({ id: m.id, name: m.name, kind: m.kind, moneyAccountId: m.moneyAccountId, requiresReference: m.requiresReference });
 
 /** Total open amount per party from the per-invoice due list. */
 export function dueByParty(items: DueItemDto[]): Map<string, number> {
@@ -43,9 +45,21 @@ export function dueByParty(items: DueItemDto[]): Map<string, number> {
   return map;
 }
 
+/** Just saved: with the time. Opened later: the API gives only the date. */
+const moment = (date: string, now?: Date) => (now ? { ts: now } : { ts: parseDay(date), dateOnly: true });
+
+/** Lines at their own price, and the VAT that comes on top of them after the discount (0 when the prices include it). */
+function receiptLines(doc: Pick<SaleDto, "grandTotal" | "lines">, discount: number) {
+  const lines = doc.lines.map((l) => ({ name: l.description, qty: l.quantity, price: l.unitPrice, total: l.quantity * l.unitPrice }));
+  const tax = doc.grandTotal - (lines.reduce((s, l) => s + l.total, 0) - discount);
+  return { lines, tax: tax >= 0.5 ? tax : 0 };
+}
+
 /** A posted sale as a receipt. `method` is what was paid with ("Due" when nothing was paid). */
-export function txFromSale(s: SaleDto, method: string, ts = parseDay(s.date)): TxRecord {
+export function txFromSale(s: SaleDto, method: string, now?: Date): TxRecord {
   const unpaid = s.amountSettled <= 0 && s.grandTotal > 0;
+  // The API's discount total already contains the invoice discount.
+  const discount = s.discountTotal || 0;
   return {
     type: "sale",
     id: s.id,
@@ -53,16 +67,16 @@ export function txFromSale(s: SaleDto, method: string, ts = parseDay(s.date)): T
     amount: s.grandTotal,
     method: unpaid ? "Due" : method,
     ref: s.invoiceNumber || "—",
-    ts,
-    lines: s.lines.map((l) => ({ name: l.description, qty: l.quantity, price: l.unitPrice, total: l.totalAmount })),
-    discount: (s.invoiceDiscount || 0) + (s.discountTotal || 0),
+    ...moment(s.date, now),
+    ...receiptLines(s, discount),
+    discount,
     due: s.amountDue,
     paid: s.amountSettled,
     phone: s.customerPhone || "",
   };
 }
 
-export function txFromPurchase(p: PurchaseDto, method: string, ts = parseDay(p.date)): TxRecord {
+export function txFromPurchase(p: PurchaseDto, method: string, now?: Date): TxRecord {
   const unpaid = p.amountDue > 0 && p.amountSettled <= 0;
   return {
     type: "purchase",
@@ -72,13 +86,17 @@ export function txFromPurchase(p: PurchaseDto, method: string, ts = parseDay(p.d
     paid: p.amountSettled,
     method: unpaid ? "Credit" : method,
     ref: p.number || "—",
-    ts,
-    lines: p.lines.map((l) => ({ name: l.description, qty: l.quantity, price: l.unitPrice, total: l.totalAmount })),
+    ...moment(p.date, now),
+    ...receiptLines(p, p.discountTotal ?? 0),
+    discount: p.discountTotal ?? 0,
   };
 }
 
+/** Money in from a customer is a collection and money out to a supplier a payment; the other way round it is a refund. */
+const paymentType = (p: PaymentDto): TxRecord["type"] => (p.direction === "in" ? (p.partyType === "supplier" ? "refundIn" : "receipt") : p.partyType === "customer" ? "refundOut" : "spay");
+
 export function txFromPayment(p: PaymentDto): TxRecord {
-  return { type: p.direction === "in" ? "receipt" : "spay", id: p.id, party: p.partyName, amount: p.amount, method: p.paymentMethodName ?? "", ref: p.number || "", ts: parseDay(p.date), dateOnly: true };
+  return { type: paymentType(p), id: p.id, party: p.partyName, amount: p.amount, method: p.paymentMethodName ?? "", ref: p.number || "", ts: parseDay(p.date), dateOnly: true };
 }
 
 export function dashboardFromDto(d: DashboardDto): Dashboard {
